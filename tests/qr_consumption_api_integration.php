@@ -40,6 +40,7 @@ $db->exec("CREATE TABLE users (
     username VARCHAR(50) NOT NULL,
     email VARCHAR(150) NULL,
     phone VARCHAR(30) NULL,
+    manufacturer_id BIGINT UNSIGNED NULL,
     role VARCHAR(30) NOT NULL,
     status VARCHAR(30) NOT NULL
 ) ENGINE=InnoDB");
@@ -55,12 +56,15 @@ $db->exec("CREATE TABLE api_tokens (
 ) ENGINE=InnoDB");
 $db->exec("CREATE TABLE api_token_profiles (
     token_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
-    profile_id BIGINT UNSIGNED NOT NULL
+    profile_id BIGINT UNSIGNED NOT NULL,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB");
 $db->exec("CREATE TABLE business_profiles (
     id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
     profile_type VARCHAR(30) NOT NULL,
+    manufacturer_id BIGINT UNSIGNED NULL,
+    company_name VARCHAR(200) NOT NULL,
     status VARCHAR(30) NOT NULL
 ) ENGINE=InnoDB");
 $db->exec("CREATE TABLE manufacturers (
@@ -119,8 +123,8 @@ $tokenInsert->execute([
     'customer_hash' => hash('sha256', $customerToken),
     'seller_hash' => hash('sha256', $sellerToken),
 ]);
-$db->exec("INSERT INTO business_profiles(id,user_id,profile_type,status)
-    VALUES(3002,2002,'retail_seller','approved')");
+$db->exec("INSERT INTO business_profiles(id,user_id,profile_type,manufacturer_id,company_name,status)
+    VALUES(3002,2002,'retail_seller',NULL,'Integration Retail Seller','approved')");
 $db->exec("INSERT INTO api_token_profiles(token_id,profile_id) VALUES(2002,3002)");
 $db->exec("INSERT INTO manufacturers(id,status) VALUES(1,'approved')");
 $db->exec("INSERT INTO products(id,manufacturer_id,status) VALUES(1,1,'published')");
@@ -142,6 +146,20 @@ $address = stream_socket_get_name($socket, false);
 fclose($socket);
 $port = (int)substr(strrchr((string)$address, ':'), 1);
 
+$sessionDir = sys_get_temp_dir() . '/tmdealer-api-session-' . bin2hex(random_bytes(6));
+if (!mkdir($sessionDir, 0700)) {
+    throw new RuntimeException('Could not create isolated session directory');
+}
+$sessionId = bin2hex(random_bytes(16));
+$csrfToken = bin2hex(random_bytes(32));
+ini_set('session.save_path', $sessionDir);
+session_name('TMDEALER_SESSION');
+session_id($sessionId);
+session_start();
+$_SESSION['user_id'] = 1001;
+$_SESSION['csrf_token'] = $csrfToken;
+session_write_close();
+
 $environment = array_merge(getenv(), [
     'TMDEALER_TEST_DB_DSN' => $dsn,
     'TMDEALER_TEST_DB_USER' => $dbUser,
@@ -149,7 +167,7 @@ $environment = array_merge(getenv(), [
 ]);
 $null = fopen('/dev/null', 'w');
 $server = proc_open(
-    [PHP_BINARY, '-S', "127.0.0.1:{$port}", '-t', __DIR__ . '/../public'],
+    [PHP_BINARY, '-d', "session.save_path={$sessionDir}", '-S', "127.0.0.1:{$port}", '-t', __DIR__ . '/../public'],
     [0 => ['pipe', 'r'], 1 => $null, 2 => $null],
     $pipes,
     dirname(__DIR__),
@@ -174,11 +192,18 @@ try {
     }
     api_test_assert($ready, 'isolated PHP HTTP server starts');
 
-    $request = static function (string $path, string $token, array $payload) use ($port): array {
+    $request = static function (string $path, string $token, array $payload, array $extraHeaders = []) use ($port): array {
+        $headers = ['Content-Type: application/json'];
+        if ($token !== '') {
+            $headers[] = "Authorization: Bearer {$token}";
+        }
+        foreach ($extraHeaders as $header) {
+            $headers[] = $header;
+        }
         $context = stream_context_create([
             'http' => [
                 'method' => 'POST',
-                'header' => "Content-Type: application/json\r\nAuthorization: Bearer {$token}\r\n",
+                'header' => implode("\r\n", $headers) . "\r\n",
                 'content' => json_encode($payload, JSON_THROW_ON_ERROR),
                 'ignore_errors' => true,
                 'timeout' => 10,
@@ -223,11 +248,57 @@ try {
     api_test_assert((int)$row['sold_by'] === 2002 && (int)$row['sold_by_profile_id'] === 3002, 'seller-first endpoint records seller attribution');
     api_test_assert((int)$row['purchases'] === 0 && (int)$row['sales'] === 1, 'seller-first endpoint creates only a sale');
 
-    echo "PASS: real HTTP customer purchase and Retail Seller sale endpoints, both orderings, and attribution checks.\n";
+    // Profile switching: select an owned approved business profile, reject
+    // another user's profile, then switch back to the ordinary customer profile.
+    $db->exec("INSERT INTO business_profiles(id,user_id,profile_type,manufacturer_id,company_name,status)
+        VALUES(3001,1001,'retail_seller',NULL,'Customer-Owned Test Profile','approved')");
+    $response = $request('/api/v1/profile/select.php', $customerToken, ['action' => 'switch', 'profile_id' => 3001]);
+    api_test_assert($response['status'] === 200 && (int)($response['body']['active_profile']['id'] ?? 0) === 3001, 'customer can select own approved business profile');
+    $active = $db->prepare('SELECT profile_id FROM api_token_profiles WHERE token_id=1001');
+    $active->execute();
+    api_test_assert((int)$active->fetchColumn() === 3001, 'profile selection is persisted on customer token');
+    $response = $request('/api/v1/profile/select.php', $customerToken, ['action' => 'switch', 'profile_id' => 3002]);
+    api_test_assert($response['status'] === 403, 'customer cannot select another account profile');
+    $response = $request('/api/v1/profile/select.php', $customerToken, ['action' => 'customer']);
+    api_test_assert($response['status'] === 200 && ($response['body']['active_profile'] ?? 'not-null') === null, 'customer can switch back to ordinary profile');
+    $active->execute();
+    api_test_assert($active->fetchColumn() === false, 'customer profile switch clears token profile mapping');
+    $response = $request('/api/v1/profile/select.php', $sellerToken, ['action' => 'customer']);
+    api_test_assert($response['status'] === 403, 'manufacturer account cannot switch to customer profile through customer-only action');
+
+    // Browser purchase path: a real session cookie and CSRF token are required.
+    $webCustomerFirst = $prefix . '-WEB-CUSTOMER-FIRST';
+    $webSellerFirst = $prefix . '-WEB-SELLER-FIRST';
+    $codeInsert->execute(['code' => $webCustomerFirst]);
+    $codeInsert->execute(['code' => $webSellerFirst]);
+    $cookieHeader = 'Cookie: TMDEALER_SESSION=' . $sessionId;
+    $response = $request('/api/web-scan.php', '', [
+        'action' => 'purchase',
+        'code' => $webCustomerFirst,
+        'csrf_token' => $csrfToken,
+    ], [$cookieHeader]);
+    api_test_assert($response['status'] === 200 && ($response['body']['success'] ?? false) === true, 'web purchase endpoint accepts valid customer session and CSRF token');
+    $response = $request('/api/v1/sell.php', $sellerToken, ['code' => $webCustomerFirst, 'buyer_consent' => false]);
+    api_test_assert($response['status'] === 409, 'seller API conflicts after browser customer purchase');
+
+    $response = $request('/api/v1/sell.php', $sellerToken, ['code' => $webSellerFirst, 'buyer_consent' => false]);
+    api_test_assert($response['status'] === 200, 'seller API succeeds before browser purchase');
+    $response = $request('/api/web-scan.php', '', [
+        'action' => 'purchase',
+        'code' => $webSellerFirst,
+        'csrf_token' => $csrfToken,
+    ], [$cookieHeader]);
+    api_test_assert($response['status'] === 409, 'browser purchase endpoint conflicts after seller sale');
+
+    echo "PASS: HTTP customer/seller APIs, browser session+CSRF flow, profile switching, both QR orderings, and attribution checks.\n";
 } finally {
     proc_terminate($server);
     proc_close($server);
     if (is_resource($null)) {
         fclose($null);
     }
+    foreach (glob($sessionDir . '/sess_*') ?: [] as $sessionFile) {
+        unlink($sessionFile);
+    }
+    rmdir($sessionDir);
 }
