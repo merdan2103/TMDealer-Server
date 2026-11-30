@@ -50,7 +50,11 @@ try {
     api_json_response(200,['success'=>true,'message'=>'Purchase confirmed and linked to your account']);
 } catch (Throwable $e) {
     if ($db instanceof PDO && $db->inTransaction()) $db->rollBack();
-    if ($e instanceof PDOException && (string)$e->getCode() === '23000') {
+    // MySQL error 1062 is a duplicate-key violation (the unique QR-code
+    // constraint on product_purchases). Other SQLSTATE 23000 errors, such as
+    // a missing foreign-key parent (1452), must remain server errors.
+    $driverError = $e instanceof PDOException ? (int)($e->errorInfo[1] ?? 0) : 0;
+    if ($driverError === 1062) {
         api_json_response(409,['success'=>false,'already_purchased'=>true,'message'=>'This purchase has already been registered']);
     }
     error_log('TMDealer API purchase error: '.$e->getMessage());
