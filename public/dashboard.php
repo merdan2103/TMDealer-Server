@@ -237,6 +237,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
 }
 
 
+// Refresh the selected profile after profile-management POST actions.
+$activeProfileId=(int)($_SESSION['active_business_profile_id']??0);
+$profileStmt=$pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.id=:pid AND bp.user_id=:uid AND bp.status='approved' LIMIT 1");
+$profileStmt->execute(['pid'=>$activeProfileId,'uid'=>(int)$user['id']]); $activeProfile=$profileStmt->fetch(PDO::FETCH_ASSOC);
+$hasManufacturerAccess=(bool)($activeProfile && in_array($activeProfile['profile_type'],['manufacturer','dealer'],true) && (int)$activeProfile['manufacturer_id']>0 && $activeProfile['brand_status']==='approved');
+if(!$hasManufacturerAccess){$businessProfileId=0;$manufacturerId=0;$company=['company_name'=>'','status'=>'none'];}
+else{$businessProfileId=(int)$activeProfile['id'];$manufacturerId=(int)$activeProfile['manufacturer_id'];$company=['company_name'=>$activeProfile['company_name'],'status'=>'approved'];}
 $message = ''; $messageType = 'info';
 $categories=[]; $editProduct=null; $editImages=[]; $products=[]; $codes=[]; $checks=0;
 if ($hasManufacturerAccess) {
