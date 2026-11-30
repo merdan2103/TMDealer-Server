@@ -275,6 +275,12 @@ try {
     $response = $request('/api/web-scan.php', '', [
         'action' => 'purchase',
         'code' => $webCustomerFirst,
+        'csrf_token' => 'invalid-csrf-token',
+    ], [$cookieHeader]);
+    api_test_assert($response['status'] === 403, 'web purchase endpoint rejects invalid CSRF token');
+    $response = $request('/api/web-scan.php', '', [
+        'action' => 'purchase',
+        'code' => $webCustomerFirst,
         'csrf_token' => $csrfToken,
     ], [$cookieHeader]);
     api_test_assert($response['status'] === 200 && ($response['body']['success'] ?? false) === true, 'web purchase endpoint accepts valid customer session and CSRF token');
