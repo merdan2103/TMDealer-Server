@@ -334,6 +334,13 @@ function account_value(mixed $value, string $fallback): string
 {
     return account_h(($value === null || $value === '') ? $fallback : $value);
 }
+$workspaceTitle = $t['title'];
+$workspaceActive = 'account';
+$workspaceUser = $user;
+$workspaceHasRetailSeller = false;
+$wsRetailCheck = $businessPdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+$wsRetailCheck->execute(['uid'=>(int)$user['id']]);
+$workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
 ?>
 <!DOCTYPE html>
 <html lang="<?= account_h($lang) ?>">
@@ -527,7 +534,7 @@ function account_value(mixed $value, string $fallback): string
     </style>
 </head>
 
-<body>
+<?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <div class="container">
 
     <div class="language">
@@ -657,5 +664,5 @@ function account_value(mixed $value, string $fallback): string
     </div>
 
 </div>
-</body>
+<?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 </html>
