@@ -348,6 +348,7 @@ $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= account_h($t['title']) ?> - TMDealer</title>
+    <link rel="stylesheet" href="/assets/role-workspace.css">
 
     <style>
         * { box-sizing: border-box; }
