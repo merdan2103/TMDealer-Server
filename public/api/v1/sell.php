@@ -50,6 +50,13 @@ try {
     if (strtoupper((string)$qr['code_type'])!=='QR') { $db->rollBack(); api_json_response(400,['success'=>false,'message'=>'Only QR codes can be sold']); }
     if ($qr['sold_at']!==null) { $db->rollBack(); api_json_response(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been sold']); }
 
+    // Also reject historical purchases/sales if sold_at was not populated by an older code path.
+    $historyCheck=$db->prepare("SELECT EXISTS(SELECT 1 FROM product_sales WHERE product_code_id=:sale_code) OR EXISTS(SELECT 1 FROM product_purchases WHERE product_code_id=:purchase_code)");
+    $historyCheck->execute(['sale_code'=>$qr['id'],'purchase_code'=>$qr['id']]);
+    if ((int)$historyCheck->fetchColumn()===1) {
+        $db->rollBack(); api_json_response(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
+    }
+
     $st=$db->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
     $st->execute(['pid'=>$qr['product_id']]);
     if (!$st->fetchColumn()) { $db->rollBack(); api_json_response(404,['success'=>false,'message'=>'Published product not found']); }
