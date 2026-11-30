@@ -1,0 +1,21 @@
+name: Server PHP Syntax
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/full-platform-workflows]
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: none
+      - name: Lint changed application PHP files
+        run: |
+          find app public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
