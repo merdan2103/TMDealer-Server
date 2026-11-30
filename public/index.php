@@ -16,7 +16,7 @@ $text = [
         'tag' => 'ЦИФРОВАЯ ИДЕНТИФИКАЦИЯ ПРОДУКЦИИ',
         'title' => 'Каждый продукт имеет свою цифровую историю',
         'desc' => 'TMDealer — платформа для идентификации, проверки подлинности и прослеживаемости продукции на рынке Туркменистана.',
-        'login' => 'Вход',
+        'login' => 'Вход',\n        'dashboard' => 'Личный кабинет',
         'register' => 'Зарегистрироваться',
         'features' => 'Возможности платформы',
         'f1' => 'Цифровая маркировка',
@@ -36,7 +36,7 @@ $text = [
         'tag' => 'DIGITAL PRODUCT IDENTIFICATION',
         'title' => 'Every product has its own digital story',
         'desc' => 'TMDealer is a platform for product identification, authenticity verification and traceability in the Turkmenistan market.',
-        'login' => 'Log in',
+        'login' => 'Log in',\n        'dashboard' => 'Dashboard',
         'register' => 'Register',
         'features' => 'Platform capabilities',
         'f1' => 'Digital identification',
@@ -56,7 +56,7 @@ $text = [
         'tag' => 'ÖNÜMLERIŇ SANLY IDENTIFIKASIÝASY',
         'title' => 'Her önümiň öz sanly taryhy bar',
         'desc' => 'TMDealer — Türkmenistanda önümleri tanamak, hakykylygyny barlamak we yzarlamak üçin platforma.',
-        'login' => 'Ulgama girmek',
+        'login' => 'Ulgama girmek',\n        'dashboard' => 'Şahsy otag',
         'register' => 'Hasaba durmak',
         'features' => 'Platformanyň mümkinçilikleri',
         'f1' => 'Sanly belgileme',
@@ -74,6 +74,7 @@ $text = [
 ];
 
 $t = $text[$lang];
+$currentUser = tm_current_user();
 ?>
 <!DOCTYPE html>
 <html lang="<?= htmlspecialchars($lang, ENT_QUOTES, 'UTF-8') ?>">
@@ -97,6 +98,11 @@ header{background:#fff;border-bottom:1px solid #e5ebf2}
 .btn{display:inline-block;padding:12px 21px;border-radius:7px;font-size:14px;font-weight:700}
 .btn-outline{border:1px solid #174b78;color:#174b78}
 .btn-primary{background:#087f83;color:white}
+.profile-link{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:1px solid #dce6ef;border-radius:50%;background:#f5f9fc;color:#174b78;transition:background .18s,border-color .18s,transform .18s}
+.profile-link:hover{background:#eaf2f8;border-color:#b9cde0;transform:translateY(-1px)}
+.profile-link svg{width:21px;height:21px;display:block}
+.profile-link:focus-visible{outline:3px solid rgba(8,127,131,.25);outline-offset:2px}
+
 .hero{background:linear-gradient(120deg,#102f50,#15577a 65%,#087f83);color:white}
 .hero-inner{max-width:1180px;margin:auto;padding:90px 24px 100px}
 .tag{font-size:12px;letter-spacing:2px;color:#8ce0d8;font-weight:bold}
@@ -134,7 +140,13 @@ footer{background:#102f50;color:#c5d5e2;padding:25px 24px;text-align:center;font
       <a class="<?= $lang==='en'?'active':'' ?>" href="?lang=en">EN</a>
       <a class="<?= $lang==='tk'?'active':'' ?>" href="?lang=tk">TK</a>
     </div>
-    <a class="btn btn-outline" href="/login"><?= htmlspecialchars($t['login'], ENT_QUOTES, 'UTF-8') ?></a>
+    <?php if ($currentUser): ?>
+    <a class="profile-link" href="/dashboard" aria-label="<?= htmlspecialchars($t['dashboard'], ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($t['dashboard'], ENT_QUOTES, 'UTF-8') ?>">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.6-3.2 3.4-5.2 7.2-5.2s6.6 2 7.2 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </a>
+    <?php else: ?>
+    <?php if ($currentUser): ?><a class="btn btn-outline" href="/dashboard"><?= htmlspecialchars($t['dashboard'], ENT_QUOTES, 'UTF-8') ?></a><?php else: ?><a class="btn btn-outline" href="/login"><?= htmlspecialchars($t['login'], ENT_QUOTES, 'UTF-8') ?></a><?php endif; ?>
+    <?php endif; ?>
     <a class="btn btn-primary" href="/register"><?= htmlspecialchars($t['register'], ENT_QUOTES, 'UTF-8') ?></a>
   </div>
 </div>
