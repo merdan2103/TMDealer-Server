@@ -16,7 +16,8 @@ $text = [
         'tag' => 'ЦИФРОВАЯ ИДЕНТИФИКАЦИЯ ПРОДУКЦИИ',
         'title' => 'Каждый продукт имеет свою цифровую историю',
         'desc' => 'TMDealer — платформа для идентификации, проверки подлинности и прослеживаемости продукции на рынке Туркменистана.',
-        'login' => 'Вход',\n        'dashboard' => 'Личный кабинет',
+        'login' => 'Вход',
+        'dashboard' => 'Личный кабинет',
         'register' => 'Зарегистрироваться',
         'features' => 'Возможности платформы',
         'f1' => 'Цифровая маркировка',
@@ -36,7 +37,8 @@ $text = [
         'tag' => 'DIGITAL PRODUCT IDENTIFICATION',
         'title' => 'Every product has its own digital story',
         'desc' => 'TMDealer is a platform for product identification, authenticity verification and traceability in the Turkmenistan market.',
-        'login' => 'Log in',\n        'dashboard' => 'Dashboard',
+        'login' => 'Log in',
+        'dashboard' => 'Dashboard',
         'register' => 'Register',
         'features' => 'Platform capabilities',
         'f1' => 'Digital identification',
@@ -56,7 +58,8 @@ $text = [
         'tag' => 'ÖNÜMLERIŇ SANLY IDENTIFIKASIÝASY',
         'title' => 'Her önümiň öz sanly taryhy bar',
         'desc' => 'TMDealer — Türkmenistanda önümleri tanamak, hakykylygyny barlamak we yzarlamak üçin platforma.',
-        'login' => 'Ulgama girmek',\n        'dashboard' => 'Şahsy otag',
+        'login' => 'Ulgama girmek',
+        'dashboard' => 'Şahsy otag',
         'register' => 'Hasaba durmak',
         'features' => 'Platformanyň mümkinçilikleri',
         'f1' => 'Sanly belgileme',
@@ -145,7 +148,7 @@ footer{background:#102f50;color:#c5d5e2;padding:25px 24px;text-align:center;font
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.6-3.2 3.4-5.2 7.2-5.2s6.6 2 7.2 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </a>
     <?php else: ?>
-    <?php if ($currentUser): ?><a class="btn btn-outline" href="/dashboard"><?= htmlspecialchars($t['dashboard'], ENT_QUOTES, 'UTF-8') ?></a><?php else: ?><a class="btn btn-outline" href="/login"><?= htmlspecialchars($t['login'], ENT_QUOTES, 'UTF-8') ?></a><?php endif; ?>
+    <a class="btn btn-outline" href="/login"><?= htmlspecialchars($t['login'], ENT_QUOTES, 'UTF-8') ?></a>
     <?php endif; ?>
     <a class="btn btn-primary" href="/register"><?= htmlspecialchars($t['register'], ENT_QUOTES, 'UTF-8') ?></a>
   </div>
@@ -160,7 +163,11 @@ footer{background:#102f50;color:#c5d5e2;padding:25px 24px;text-align:center;font
   <p><?= htmlspecialchars($t['desc'], ENT_QUOTES, 'UTF-8') ?></p>
   <div class="hero-buttons">
     <a class="btn btn-primary" href="/register"><?= htmlspecialchars($t['register'], ENT_QUOTES, 'UTF-8') ?></a>
+    <?php if ($currentUser): ?>
+    <a class="btn btn-outline" href="/dashboard"><?= htmlspecialchars($t['dashboard'], ENT_QUOTES, 'UTF-8') ?></a>
+    <?php else: ?>
     <a class="btn btn-outline" href="/login"><?= htmlspecialchars($t['login'], ENT_QUOTES, 'UTF-8') ?></a>
+    <?php endif; ?>
   </div>
 </div>
 </section>
