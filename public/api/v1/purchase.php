@@ -11,6 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $db = null;
 try {
     $user = api_require_user();
+    if (($user['role'] ?? '') !== 'user') {
+        api_json_response(403, ['success' => false, 'message' => 'Buyer accounts only']);
+    }
     $input = json_decode(file_get_contents('php://input') ?: '{}', true);
 
     if (!is_array($input) || !is_string($input['code'] ?? null)) {
