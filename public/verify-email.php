@@ -75,7 +75,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $pdo->commit();
 
-                unset($_SESSION['pending_verification_user_id']);
+                // Restore only an explicitly validated local workflow destination.
+                $returnTo = (string) ($_SESSION['pending_verification_return_to'] ?? '');
+                if (!preg_match('~^/verify/[A-Z0-9-]{5,100}$|^/retail-seller$~', $returnTo)) {
+                    $returnTo = '';
+                }
+
+                unset(
+                    $_SESSION['pending_verification_user_id'],
+                    $_SESSION['pending_verification_return_to']
+                );
+
+                // When registration started from a protected workflow, sign the
+                // newly verified Buyer in and continue that workflow automatically.
+                if ($returnTo !== '') {
+                    session_regenerate_id(true);
+                    $_SESSION['user_id'] = $userId;
+                    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+                    header('Location: ' . $returnTo, true, 303);
+                    exit;
+                }
 
                 $success = 'Your email has been verified. Your account is now active. You can sign in.';
             }
