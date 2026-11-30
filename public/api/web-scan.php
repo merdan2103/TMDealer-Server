@@ -4,8 +4,8 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-require_once '/var/www/tmdealer/app/auth.php';
-require_once '/var/www/tmdealer/app/qr_consumption.php';
+require_once __DIR__ . '/../../app/auth.php';
+require_once __DIR__ . '/../../app/qr_consumption.php';
 
 function web_scan_respond(int $status, array $data): never
 {
