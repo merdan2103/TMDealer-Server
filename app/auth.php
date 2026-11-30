@@ -33,7 +33,22 @@ function tm_db(): PDO
     static $pdo = null;
 
     if ($pdo === null) {
-        $pdo = require '/var/www/tmdealer/config/database.php';
+        // The isolated PHP built-in server used by CI may inject a disposable
+        // test DSN. PHP-FPM/production requests always use the normal config.
+        if (PHP_SAPI === 'cli-server' && getenv('TMDEALER_TEST_DB_DSN') !== false) {
+            $pdo = new PDO(
+                (string)getenv('TMDEALER_TEST_DB_DSN'),
+                (string)(getenv('TMDEALER_TEST_DB_USER') ?: ''),
+                (string)(getenv('TMDEALER_TEST_DB_PASSWORD') ?: ''),
+                [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                ]
+            );
+        } else {
+            $pdo = require '/var/www/tmdealer/config/database.php';
+        }
     }
 
     return $pdo;

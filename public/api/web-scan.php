@@ -4,7 +4,8 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-require_once '/var/www/tmdealer/app/auth.php';
+require_once __DIR__ . '/../../app/auth.php';
+require_once __DIR__ . '/../../app/qr_consumption.php';
 
 function web_scan_respond(int $status, array $data): never
 {
@@ -66,6 +67,31 @@ if ($code === '' || strlen($code) > 255) {
 
 try {
     $pdo = tm_db();
+    $action = (string)($input['action'] ?? 'verify');
+
+    if ($action === 'purchase') {
+        if (($user['role'] ?? '') !== 'user' || !empty($_SESSION['active_business_profile_id'])) {
+            web_scan_respond(403, ['success'=>false,'message'=>'Only a customer account without an active business profile can confirm its own purchase']);
+        }
+        $pdo->beginTransaction();
+        // Shared lock and availability check also used by Retail Seller registration.
+        $qr = tm_lock_available_qr($pdo, $code);
+        $valid = $pdo->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
+        $valid->execute(['pid'=>$qr['product_id']]);
+        if (!$valid->fetchColumn()) { $pdo->rollBack(); web_scan_respond(404,['success'=>false,'message'=>'Published product not found']); }
+        $save = $pdo->prepare("INSERT INTO product_purchases(user_id,product_code_id,product_id,purchased_at) VALUES(:uid,:code,:product,NOW())");
+        $save->execute(['uid'=>(int)$user['id'],'code'=>$qr['id'],'product'=>$qr['product_id']]);
+
+        // Consume the QR, but do not set seller attribution for a customer confirmation.
+        tm_mark_customer_qr_used($pdo, $qr['id']);
+
+        $pdo->commit();
+        web_scan_respond(200,['success'=>true,'message'=>'Purchase confirmed and linked to your account']);
+    }
+
+    if ($action !== 'verify') {
+        web_scan_respond(422,['success'=>false,'message'=>'Unsupported action']);
+    }
 
     $sql = "
         SELECT
@@ -132,6 +158,28 @@ try {
     ]);
 
 } catch (Throwable $e) {
+    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+
+    if ($e instanceof TMDealerQrUseException) {
+        web_scan_respond($e->httpStatus, [
+            'success' => false,
+            'already_sold' => $e->httpStatus === 409,
+            'message' => $e->getMessage(),
+        ]);
+    }
+
+    // A duplicate product_purchases.product_code_id means this QR was already consumed.
+    $driverError = $e instanceof PDOException ? (int)($e->errorInfo[1] ?? 0) : 0;
+    if ($driverError === 1062) {
+        web_scan_respond(409, [
+            'success' => false,
+            'already_purchased' => true,
+            'message' => 'This QR code has already been used'
+        ]);
+    }
+
     error_log('TMDealer web scan API error: ' . $e->getMessage());
 
     web_scan_respond(500, [

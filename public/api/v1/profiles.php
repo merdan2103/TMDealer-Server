@@ -11,26 +11,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $profiles=$q->fetchAll(PDO::FETCH_ASSOC);
     $activeQ=$db->prepare('SELECT profile_id FROM api_token_profiles WHERE token_id=:tid LIMIT 1');
     $activeQ->execute(['tid'=>$user['token_id']]); $activeId=$activeQ->fetchColumn();
-    profile_reply(200,['success'=>true,'profiles'=>$profiles,'active_profile_id'=>$activeId!==false?(int)$activeId:null]);
+    $brandQ=$db->query("SELECT id,company_name FROM manufacturers WHERE status='approved' ORDER BY company_name ASC,id ASC");
+    $brands=$brandQ->fetchAll(PDO::FETCH_ASSOC);
+    profile_reply(200,['success'=>true,'profiles'=>$profiles,'active_profile_id'=>$activeId!==false?(int)$activeId:null,'available_brands'=>$brands]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') profile_reply(405,['success'=>false,'message'=>'Method not allowed']);
 $body=json_decode(file_get_contents('php://input'),true);
 if (!is_array($body)) profile_reply(400,['success'=>false,'message'=>'Invalid JSON']);
 $action=(string)($body['action']??'');
-
-if ($action==='switch') {
-    $id=filter_var($body['profile_id']??null,FILTER_VALIDATE_INT);
-    if (!$id) profile_reply(422,['success'=>false,'message'=>'profile_id is required']);
-    $q=$db->prepare("SELECT id,profile_type,manufacturer_id,status FROM business_profiles WHERE id=:id AND user_id=:uid LIMIT 1");
-    $q->execute(['id'=>$id,'uid'=>$user['id']]); $p=$q->fetch(PDO::FETCH_ASSOC);
-    if (!$p || $p['status']!=='approved') profile_reply(403,['success'=>false,'message'=>'Profile is not approved or does not belong to this account']);
-    $db->beginTransaction();
-    try {
-        $save=$db->prepare('INSERT INTO api_token_profiles(token_id,profile_id) VALUES(:tid,:pid) ON DUPLICATE KEY UPDATE profile_id=VALUES(profile_id)');
-        $save->execute(['tid'=>$user['token_id'],'pid'=>$id]); $db->commit();
-    } catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
-    profile_reply(200,['success'=>true,'active_profile'=>$p]);
-}
 
 if ($action==='apply') {
     $type=(string)($body['profile_type']??'');
