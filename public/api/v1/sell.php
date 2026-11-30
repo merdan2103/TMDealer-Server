@@ -29,6 +29,9 @@ try {
     if (!$qr) { $db->rollBack(); api_json_response(404,['success'=>false,'message'=>'QR code not found']); }
     if (strtoupper((string)$qr['code_type'])!=='QR') { $db->rollBack(); api_json_response(400,['success'=>false,'message'=>'Only QR codes can be sold']); }
     if ($qr['sold_at']!==null) { $db->rollBack(); api_json_response(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been sold']); }
+    $purchaseCheck=$db->prepare("SELECT id FROM product_purchases WHERE product_code_id=:code_id LIMIT 1");
+    $purchaseCheck->execute(['code_id'=>$qr['id']]);
+    if ($purchaseCheck->fetchColumn()) { $db->rollBack(); api_json_response(409,['success'=>false,'already_purchased'=>true,'message'=>'This QR code has already been confirmed as purchased by a customer']); }
 
     $st=$db->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
     $st->execute(['pid'=>$qr['product_id']]);
