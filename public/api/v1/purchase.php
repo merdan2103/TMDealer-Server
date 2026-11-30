@@ -71,8 +71,8 @@ try {
 
     $stmt = $db->prepare(
         "INSERT INTO product_purchases
-            (product_code_id, product_id, buyer_user_id, code_value, purchased_at)
-         VALUES (:code_id, :product_id, :buyer_id, :code_value, NOW())"
+            (product_code_id, product_id, user_id, purchased_at)
+         VALUES (:code_id, :product_id, :buyer_id, NOW())"
     );
     $stmt->execute([
         'code_id' => $qr['id'],
@@ -81,6 +81,9 @@ try {
         'code_value' => $code
     ]);
 
+    $mark = $db->prepare("UPDATE product_codes SET sold_at=NOW(), sold_by=NULL, sold_by_profile_id=NULL WHERE id=:id AND sold_at IS NULL");
+    $mark->execute(['id'=>$qr['id']]);
+    if ($mark->rowCount() !== 1) { $db->rollBack(); api_json_response(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']); }
     $purchaseId = (int)$db->lastInsertId();
     $db->commit();
 
