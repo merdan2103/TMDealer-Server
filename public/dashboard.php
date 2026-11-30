@@ -520,7 +520,7 @@ body{background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),lin
 .dashboard-hero p{max-width:440px;line-height:1.5}
 .hero-foot{margin-top:16px}
 .dashboard-scene{position:relative;z-index:1;width:100%;height:220px;min-height:0;min-width:0;margin:0;overflow:hidden;border-radius:18px;box-shadow:0 12px 28px #1c54851c;mask-image:linear-gradient(90deg,transparent 0%,#000 10%,#000 100%)}
-.dashboard-scene img{width:100%;height:100%;max-height:none;object-fit:cover;object-position:right center;display:block}
+.dashboard-scene img{position:absolute;top:0;right:0;width:160%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:right center;display:block}
 .overview-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);gap:18px;margin-top:22px}
 .overview-panel{min-width:0;margin:0;padding:21px 22px;border:1px solid #dfeafa;border-radius:18px;background:#ffffffed;box-shadow:0 8px 24px #174e800b}
 .overview-panel h2{display:flex;align-items:center;gap:10px;margin:0 0 15px;font-size:19px}
@@ -538,7 +538,7 @@ body{background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),lin
 .quick-action:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0866d71a}
 .quick-action span{font-size:21px}
 @media(max-width:1100px){.dashboard-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding:22px}.dashboard-scene{height:190px}.overview-lower{grid-template-columns:1fr}}
-@media(max-width:680px){.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.hero-copy{max-width:none}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{object-fit:cover;object-position:right center}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.sidebar-bottom{display:none}}
+@media(max-width:680px){.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.hero-copy{max-width:none}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{position:absolute;top:0;right:0;width:145%;height:100%;max-width:none;object-fit:cover;object-position:right center}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.sidebar-bottom{display:none}}
 
 </style></head><body>
 <aside class="sidebar"><a class="brand" href="/" aria-label="TMDealer home">
