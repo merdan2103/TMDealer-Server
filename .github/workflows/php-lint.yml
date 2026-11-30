@@ -50,3 +50,33 @@ jobs:
           TMDEALER_TEST_DB_USER: root
           TMDEALER_TEST_DB_PASSWORD: root
         run: php tests/qr_consumption_integration.php
+
+  qr-api-http-integration:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: tmdealer_qr_api_itest
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP 8.5 with MySQL extension
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql
+          tools: none
+      - name: Run real HTTP API integration tests against isolated MariaDB
+        env:
+          TMDEALER_TEST_DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=tmdealer_qr_api_itest;charset=utf8mb4
+          TMDEALER_TEST_DB_USER: root
+          TMDEALER_TEST_DB_PASSWORD: root
+        run: php tests/qr_consumption_api_integration.php
