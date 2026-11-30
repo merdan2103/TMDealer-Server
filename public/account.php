@@ -151,9 +151,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                 $accountMessage='email_code_sent'; $accountMessageType='success';
             } elseif ($action === 'confirm_email_change') {
                 $code=trim((string)($_POST['email_code'] ?? ''));
-                $st=$pdo->prepare('SELECT id,new_email,code_hash FROM email_change_verifications WHERE user_id=:id AND expires_at>NOW() ORDER BY id DESC LIMIT 1');
+                $st=$pdo->prepare('SELECT id,new_email,code_hash,attempt_count FROM email_change_verifications WHERE user_id=:id AND expires_at>NOW() AND attempt_count<5 ORDER BY id DESC LIMIT 1');
                 $st->execute(['id'=>(int)$user['id']]); $pending=$st->fetch(PDO::FETCH_ASSOC);
-                if (!$pending || !preg_match('/^\d{6}$/',$code) || !password_verify($code,(string)$pending['code_hash'])) throw new RuntimeException('invalid_email_code');
+                if (!$pending) throw new RuntimeException('invalid_email_code');
+                if (!preg_match('/^\d{6}$/',$code) || !password_verify($code,(string)$pending['code_hash'])) {
+                    $pdo->prepare('UPDATE email_change_verifications SET attempt_count=attempt_count+1 WHERE id=:id AND attempt_count<5')->execute(['id'=>(int)$pending['id']]);
+                    $attempts=$pdo->prepare('SELECT attempt_count FROM email_change_verifications WHERE id=:id');
+                    $attempts->execute(['id'=>(int)$pending['id']]);
+                    if ((int)$attempts->fetchColumn() >= 5) {
+                        $pdo->prepare('DELETE FROM email_change_verifications WHERE id=:id')->execute(['id'=>(int)$pending['id']]);
+                    }
+                    throw new RuntimeException('invalid_email_code');
+                }
                 $pdo->beginTransaction();
                 $upd=$pdo->prepare('UPDATE users SET email=:email WHERE id=:id'); $upd->execute(['email'=>$pending['new_email'],'id'=>(int)$user['id']]);
                 $pdo->prepare('DELETE FROM email_change_verifications WHERE user_id=:id')->execute(['id'=>(int)$user['id']]);
