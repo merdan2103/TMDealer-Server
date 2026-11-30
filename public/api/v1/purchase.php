@@ -77,8 +77,7 @@ try {
     $stmt->execute([
         'code_id' => $qr['id'],
         'product_id' => $qr['product_id'],
-        'buyer_id' => $user['id'],
-        'code_value' => $code
+        'buyer_id' => $user['id']
     ]);
 
     $mark = $db->prepare("UPDATE product_codes SET sold_at=NOW(), sold_by=NULL, sold_by_profile_id=NULL WHERE id=:id AND sold_at IS NULL");
