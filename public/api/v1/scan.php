@@ -55,7 +55,7 @@ try {
         INNER JOIN manufacturers m ON m.id = p.manufacturer_id
         INNER JOIN categories c ON c.id = p.category_id
         LEFT JOIN users seller ON seller.id = pc.sold_by
-        LEFT JOIN product_purchases pp ON pp.product_code_id = pc.id
+        LEFT JOIN product_purchases pp ON pp.product_code_id = pc.id AND pp.user_id = :buyer_id
         WHERE pc.code_value = :code
           AND p.status = 'published'
           AND m.status = 'approved'
@@ -63,7 +63,7 @@ try {
     ";
 
     $stmt = $db->prepare($sql);
-    $stmt->execute(['code' => $code]);
+    $stmt->execute(['code' => $code, 'buyer_id' => (int)$user['id']]);
     $product = $stmt->fetch(PDO::FETCH_ASSOC);
 
     $found = (bool)$product;
