@@ -1,0 +1,199 @@
+<?php
+declare(strict_types=1);
+
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Robots-Tag: noindex, nofollow');
+
+function e(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+$code = trim((string)($_GET['code'] ?? ''));
+$product = null;
+$productImages = [];
+$error = null;
+
+if (!preg_match('/^[A-Z0-9-]{5,100}$/', $code)) {
+    $error = 'Некорректный формат кода.';
+} else {
+    try {
+        $pdo = require '/var/www/tmdealer/config/database.php';
+
+        $sql = "
+            SELECT
+                pc.code_value,
+                pc.code_type,
+                p.id AS product_id,
+                p.product_name,
+                p.model,
+                p.description,
+                p.country_of_origin,
+                m.company_name AS manufacturer_name,
+                c.category_name
+            FROM product_codes pc
+            INNER JOIN products p ON p.id = pc.product_id
+            INNER JOIN manufacturers m ON m.id = p.manufacturer_id
+            INNER JOIN categories c ON c.id = p.category_id
+            WHERE pc.code_value = :code
+              AND p.status = 'published'
+              AND m.status = 'approved'
+              AND pc.code_type = 'QR'
+              AND pc.code_status IN ('printed','issued')
+            LIMIT 1
+        ";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute(['code' => $code]);
+        $product = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$product) {
+            $error = 'Информация о товаре не найдена или пока недоступна для публичной проверки.';
+        } else {
+            // Keep the existing product gallery behavior from the live verification page.
+            $imageStmt = $pdo->prepare("
+                SELECT image_path
+                FROM product_images
+                WHERE product_id = :product_id
+                ORDER BY is_primary DESC, sort_order ASC, id ASC
+            ");
+            $imageStmt->execute(['product_id' => (int)$product['product_id']]);
+            foreach ($imageStmt->fetchAll(PDO::FETCH_COLUMN) as $imagePath) {
+                $imagePath = (string)$imagePath;
+                if (preg_match('~^uploads/products/[a-f0-9]{40}\\.(?:jpg|png|webp)$~', $imagePath)) {
+                    $productImages[] = '/' . $imagePath;
+                }
+            }
+        }
+    } catch (Throwable $exception) {
+        error_log('TMDealer public verification: ' . $exception->getMessage());
+        http_response_code(500);
+        $error = 'Сервис проверки временно недоступен. Попробуйте позже.';
+    }
+}
+
+if ($error !== null && http_response_code() !== 500) {
+    http_response_code(404);
+}
+?>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка товара — TMDealer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:30px 16px;background:#f3f7fb;color:#18334f;font-family:Arial,Helvetica,sans-serif}
+.container{max-width:680px;margin:45px auto}
+.header{text-align:center;margin-bottom:28px}
+.logo{font-size:30px;font-weight:800;color:#123d68}
+.logo span{color:#19a6a0}
+.subtitle{font-size:13px;color:#718096;margin-top:7px}
+.card{background:#fff;border:1px solid #e2eaf2;border-radius:14px;padding:30px;box-shadow:0 8px 30px rgba(20,50,80,.06)}
+.status{font-size:14px;font-weight:700;color:#087f65;background:#e7f7f0;padding:12px 15px;border-radius:8px;margin-bottom:24px}
+.error{color:#a52d36;background:#fff0f0}
+h1{font-size:25px;margin:0 0 22px}
+.item{padding:14px 0;border-bottom:1px solid #edf1f5}
+.item:last-child{border-bottom:0}
+.label{font-size:12px;color:#718096;margin-bottom:6px}
+.value{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.code{font-family:monospace;letter-spacing:.4px}
+.product-gallery{margin:0 0 22px}
+.product-main-image{display:block;width:100%;max-height:420px;object-fit:contain;background:#f8fafc;border:1px solid #e2eaf2;border-radius:10px}
+.product-thumbnails{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px;margin-top:10px}
+.product-thumbnails a{display:block;border:1px solid #e2eaf2;border-radius:8px;overflow:hidden;background:#f8fafc}
+.product-thumbnails img{display:block;width:100%;height:86px;object-fit:cover}
+.footer{text-align:center;color:#8291a2;font-size:12px;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo">TM<span>Dealer</span></div>
+        <div class="subtitle">Национальная платформа цифровой маркировки</div>
+    </div>
+
+    <main class="card">
+        <?php if ($product): ?>
+            <div class="status">✓ Код зарегистрирован в системе TMDealer</div>
+            <h1>Информация о товаре</h1>
+
+            <?php if ($productImages): ?>
+            <section class="product-gallery" aria-label="Фотографии товара">
+                <a href="<?= e($productImages[0]) ?>" target="_blank" rel="noopener">
+                    <img class="product-main-image" src="<?= e($productImages[0]) ?>" alt="<?= e((string)$product['product_name']) ?>">
+                </a>
+                <?php if (count($productImages) > 1): ?>
+                <div class="product-thumbnails">
+                    <?php foreach ($productImages as $imageUrl): ?>
+                    <a href="<?= e($imageUrl) ?>" target="_blank" rel="noopener">
+                        <img src="<?= e($imageUrl) ?>" alt="<?= e((string)$product['product_name']) ?>">
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            </section>
+            <?php endif; ?>
+
+            <div class="item">
+                <div class="label">Наименование товара</div>
+                <div class="value"><?= e((string)$product['product_name']) ?></div>
+            </div>
+
+            <?php if (!empty($product['model'])): ?>
+            <div class="item">
+                <div class="label">Модель</div>
+                <div class="value"><?= e((string)$product['model']) ?></div>
+            </div>
+            <?php endif; ?>
+
+            <div class="item">
+                <div class="label">Производитель</div>
+                <div class="value"><?= e((string)$product['manufacturer_name']) ?></div>
+            </div>
+
+            <div class="item">
+                <div class="label">Категория</div>
+                <div class="value"><?= e((string)$product['category_name']) ?></div>
+            </div>
+
+            <?php if (!empty($product['country_of_origin'])): ?>
+            <div class="item">
+                <div class="label">Страна происхождения</div>
+                <div class="value"><?= e((string)$product['country_of_origin']) ?></div>
+            </div>
+            <?php endif; ?>
+
+            <?php if (!empty($product['description'])): ?>
+            <div class="item">
+                <div class="label">Описание</div>
+                <div class="value"><?= nl2br(e((string)$product['description'])) ?></div>
+            </div>
+            <?php endif; ?>
+
+            <div class="item">
+                <div class="label">Код маркировки</div>
+                <div class="value code"><?= e((string)$product['code_value']) ?></div>
+            </div>
+
+            <div class="footer">
+                Сведения предоставлены системой TMDealer.
+                Регистрация кода сама по себе не гарантирует физическую подлинность товара.
+            </div>
+        <?php else: ?>
+            <div class="status error">Проверка не пройдена</div>
+            <h1>Товар не найден</h1>
+            <p><?= e($error ?? 'Информация о товаре недоступна.') ?></p>
+            <div class="item">
+                <div class="label">Проверяемый код</div>
+                <div class="value code"><?= e($code !== '' ? $code : '—') ?></div>
+            </div>
+        <?php endif; ?>
+    </main>
+
+    <div class="footer">© <?= date('Y') ?> TMDealer</div>
+</div>
+</body>
+</html>

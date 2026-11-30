@@ -1,0 +1,141 @@
+<?php
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+require_once '/var/www/tmdealer/app/auth.php';
+
+function web_scan_respond(int $status, array $data): never
+{
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    web_scan_respond(405, [
+        'success' => false,
+        'message' => 'Method not allowed'
+    ]);
+}
+
+$user = tm_current_user();
+
+if ($user === null || $user['role'] !== 'user') {
+    web_scan_respond(401, [
+        'success' => false,
+        'message' => 'Authentication required'
+    ]);
+}
+
+$input = json_decode(file_get_contents('php://input'), true);
+
+if (!is_array($input)) {
+    web_scan_respond(400, [
+        'success' => false,
+        'message' => 'Invalid request'
+    ]);
+}
+
+$csrfToken = $input['csrf_token'] ?? null;
+
+if (!tm_csrf_validate(is_string($csrfToken) ? $csrfToken : null)) {
+    web_scan_respond(403, [
+        'success' => false,
+        'message' => 'Invalid security token'
+    ]);
+}
+
+if (!isset($input['code']) || !is_string($input['code'])) {
+    web_scan_respond(400, [
+        'success' => false,
+        'message' => 'Code is required'
+    ]);
+}
+
+$code = trim($input['code']);
+
+if ($code === '' || strlen($code) > 255) {
+    web_scan_respond(400, [
+        'success' => false,
+        'message' => 'Invalid code'
+    ]);
+}
+
+try {
+    $pdo = tm_db();
+
+    $sql = "
+        SELECT
+            pc.code_value,
+            pc.code_type,
+            p.id AS product_id,
+            p.product_name,
+            p.model,
+            p.description,
+            p.country_of_origin,
+            m.company_name AS manufacturer_name,
+            c.category_name
+        FROM product_codes pc
+        INNER JOIN products p ON p.id = pc.product_id
+        INNER JOIN manufacturers m ON m.id = p.manufacturer_id
+        INNER JOIN categories c ON c.id = p.category_id
+        WHERE pc.code_value = :code
+          AND p.status = 'published'
+          AND m.status = 'approved'
+        LIMIT 1
+    ";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute(['code' => $code]);
+    $product = $stmt->fetch();
+
+    if (!$product) {
+        $history = $pdo->prepare("
+            INSERT INTO scan_history
+                (user_id, product_id, code_value, result)
+            VALUES
+                (:user_id, NULL, :code_value, 'not_found')
+        ");
+
+        $history->execute([
+            'user_id' => (int) $user['id'],
+            'code_value' => $code
+        ]);
+
+        web_scan_respond(404, [
+            'success' => false,
+            'found' => false,
+            'message' => 'Product not found'
+        ]);
+    }
+
+    $history = $pdo->prepare("
+        INSERT INTO scan_history
+            (user_id, product_id, code_value, result)
+        VALUES
+            (:user_id, :product_id, :code_value, 'found')
+    ");
+
+    $history->execute([
+        'user_id' => (int) $user['id'],
+        'product_id' => (int) $product['product_id'],
+        'code_value' => $code
+    ]);
+
+    web_scan_respond(200, [
+        'success' => true,
+        'found' => true,
+        'product' => $product
+    ]);
+
+} catch (Throwable $e) {
+    error_log('TMDealer web scan API error: ' . $e->getMessage());
+
+    web_scan_respond(500, [
+        'success' => false,
+        'message' => 'Internal server error'
+    ]);
+}

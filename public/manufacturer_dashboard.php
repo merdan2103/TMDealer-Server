@@ -1,0 +1,253 @@
+<?php
+declare(strict_types=1);
+
+require_once '/var/www/tmdealer/app/auth.php';
+tm_start_session();
+$user = tm_current_user();
+if ($user === null) { header('Location: /login'); exit; }
+$lang = $_SESSION['lang'] ?? 'en';
+if (!in_array($lang, ['en','ru','tk'], true)) $lang = 'en';
+if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], true)) {
+    $_SESSION['lang'] = (string)$_GET['lang']; header('Location: /dashboard'); exit;
+}
+
+$pdo = tm_db();
+$activeProfileId = (int)($_SESSION['active_business_profile_id'] ?? 0);
+$profileStmt = $pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.company_name AS brand_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.id=:pid AND bp.user_id=:uid AND bp.status='approved' LIMIT 1");
+$profileStmt->execute(['pid'=>$activeProfileId,'uid'=>(int)$user['id']]);
+$activeProfile = $profileStmt->fetch(PDO::FETCH_ASSOC);
+if (!$activeProfile) {
+    $profileStmt = $pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.company_name AS brand_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.user_id=:uid AND bp.status='approved' AND bp.profile_type IN ('manufacturer','dealer') ORDER BY bp.is_default DESC,bp.id LIMIT 1");
+    $profileStmt->execute(['uid'=>(int)$user['id']]); $activeProfile=$profileStmt->fetch(PDO::FETCH_ASSOC);
+    if ($activeProfile) $_SESSION['active_business_profile_id']=(int)$activeProfile['id'];
+}
+if (!$activeProfile || !in_array($activeProfile['profile_type'],['manufacturer','dealer'],true) || (int)$activeProfile['manufacturer_id']<1 || $activeProfile['brand_status']!=='approved') { http_response_code(403); exit('An approved Manufacturer or Dealer profile linked to an approved brand is required.'); }
+$businessProfileId=(int)$activeProfile['id'];
+$manufacturerId=(int)$activeProfile['manufacturer_id'];
+$company=['company_name'=>$activeProfile['company_name'],'status'=>'approved'];
+
+// Serve a QR image only after verifying that the requested product belongs to this manufacturer.
+if (isset($_GET['qr'])) {
+    $qrProductId = filter_var($_GET['qr'], FILTER_VALIDATE_INT);
+    if (!$qrProductId || $qrProductId < 1) { http_response_code(400); exit('Invalid product.'); }
+    $q = $pdo->prepare("SELECT pc.code_value FROM product_codes pc INNER JOIN products p ON p.id=pc.product_id WHERE p.id=:pid AND p.manufacturer_id=:mid AND pc.code_type='QR' ORDER BY pc.is_primary DESC,pc.id ASC LIMIT 1");
+    $q->execute(['pid'=>$qrProductId,'mid'=>$manufacturerId]);
+    $qrValue = $q->fetchColumn();
+    if (!$qrValue) { http_response_code(404); exit('QR code not found.'); }
+    try {
+        require_once '/var/www/tmdealer/app/qr.php';
+        $qrFile = tm_generate_qr((string)$qrValue);
+        header('Content-Type: image/png');
+        header('Content-Length: '.filesize($qrFile));
+        header('Content-Disposition: attachment; filename="TMDealer-QR-'.$qrProductId.'.png"');
+        header('Cache-Control: private, no-store');
+        readfile($qrFile);
+        exit;
+    } catch (Throwable $e) {
+        error_log('TMDealer manufacturer QR: '.$e->getMessage());
+        http_response_code(500); exit('Unable to generate QR image.');
+    }
+}
+
+
+$tr = [
+'en'=>['title'=>'Manufacturer Dashboard','welcome'=>'Welcome','subtitle'=>'Manage your products and product codes','products'=>'My Products','add'=>'Add Product','codes'=>'QR Codes','stats'=>'Statistics','settings'=>'Account Settings','name'=>'Product name','model'=>'Model','category'=>'Category','description'=>'Description','origin'=>'Country of origin','barcode'=>'Barcode (optional)','save'=>'Submit for review','pending'=>'Pending review','draft'=>'Draft','published'=>'Published','rejected'=>'Rejected','archived'=>'Archived','product'=>'Product','status'=>'Status','created'=>'Created','code'=>'Code','type'=>'Type','no_products'=>'No products yet.','no_codes'=>'No codes yet.','total'=>'Total products','checks'=>'Authenticity checks','company'=>'Company','logout'=>'Sign out','home'=>'Home','required'=>'Please complete the required fields.','saved'=>'Product submitted for review.','error'=>'Could not save the product. Please check the data and try again.','language'=>'Language','review_note'=>'New products are submitted as pending and must be approved by an administrator before publication.','edit'=>'Edit','update'=>'Save changes','updated'=>'Product details updated.','qr_download'=>'Download PNG','edit_title'=>'Edit product','images'=>'Product images','images_help'=>'JPG, PNG or WebP; maximum 2 MB each, up to 10 images.','primary'=>'Main photo','delete_image'=>'Delete'],
+'ru'=>['title'=>'Кабинет производителя','welcome'=>'Добро пожаловать','subtitle'=>'Управление товарами и кодами продукции','products'=>'Мои товары','add'=>'Добавить товар','codes'=>'QR-коды','stats'=>'Статистика','settings'=>'Настройки аккаунта','name'=>'Название товара','model'=>'Модель','category'=>'Категория','description'=>'Описание','origin'=>'Страна происхождения','barcode'=>'Штрихкод (необязательно)','save'=>'Отправить на проверку','pending'=>'На проверке','draft'=>'Черновик','published'=>'Опубликован','rejected'=>'Отклонён','archived'=>'В архиве','product'=>'Товар','status'=>'Статус','created'=>'Создан','code'=>'Код','type'=>'Тип','no_products'=>'Товаров пока нет.','no_codes'=>'Кодов пока нет.','total'=>'Всего товаров','checks'=>'Проверки подлинности','company'=>'Компания','logout'=>'Выйти','home'=>'Главная','required'=>'Заполните обязательные поля.','saved'=>'Товар отправлен на проверку.','error'=>'Не удалось сохранить товар. Проверьте данные и попробуйте снова.','language'=>'Язык','review_note'=>'Новые товары отправляются на проверку и будут опубликованы только после одобрения администратора.','edit'=>'Изменить','update'=>'Сохранить изменения','updated'=>'Данные товара обновлены.','qr_download'=>'Скачать PNG','edit_title'=>'Редактирование товара','images'=>'Фотографии товара','images_help'=>'JPG, PNG или WebP; до 2 МБ каждая, максимум 10 фотографий.','primary'=>'Главное фото','delete_image'=>'Удалить'],
+'tk'=>['title'=>'Öndürijiniň paneli','welcome'=>'Hoş geldiňiz','subtitle'=>'Harytlary we kodlary dolandyrmak','products'=>'Meniň harytlarym','add'=>'Haryt goşmak','codes'=>'QR kodlar','stats'=>'Statistika','settings'=>'Hasap sazlamalary','name'=>'Harydyň ady','model'=>'Model','category'=>'Kategoriýa','description'=>'Beýany','origin'=>'Gelip çykan ýurdy','barcode'=>'Ştrih-kod (hökmany däl)','save'=>'Barlaga ibermek','pending'=>'Barlagda','draft'=>'Taslama','published'=>'Neşir edildi','rejected'=>'Ret edildi','archived'=>'Arhiwde','product'=>'Haryt','status'=>'Ýagdaýy','created'=>'Döredildi','code'=>'Kod','type'=>'Görnüşi','no_products'=>'Entäk haryt ýok.','no_codes'=>'Entäk kod ýok.','total'=>'Harytlaryň jemi','checks'=>'Hakykylyk barlaglary','company'=>'Kompaniýa','logout'=>'Çykmak','home'=>'Baş sahypa','required'=>'Hökman meýdanlary dolduryň.','saved'=>'Haryt barlaga iberildi.','error'=>'Harydy ýazga alyp bolmady. Maglumatlary barlaň.','language'=>'Dil','review_note'=>'Täze harytlar barlaga iberilýär we diňe administrator tassyklandan soň neşir edilýär.','edit'=>'Üýtgetmek','update'=>'Üýtgetmeleri saklamak','updated'=>'Haryt maglumatlary täzelendi.','qr_download'=>'PNG göçürip almak','edit_title'=>'Harydy üýtgetmek','images'=>'Harydyň suratlary','images_help'=>'JPG, PNG ýa-da WebP; her biri 2 MB çenli, iň köp 10 surat.','primary'=>'Esasy surat','delete_image'=>'Pozmak']
+][$lang];
+function md_h(mixed $v): string { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
+
+function md_image_uploads(): array {
+    if (!isset($_FILES['product_images']) || !is_array($_FILES['product_images']['name'] ?? null)) return [];
+    $f = $_FILES['product_images'];
+    $out = [];
+    foreach ($f['name'] as $i => $name) {
+        $err = (int)($f['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_NO_FILE) continue;
+        if ($err !== UPLOAD_ERR_OK) throw new RuntimeException('Image upload error: '.$err);
+        if ((int)($f['size'][$i] ?? 0) < 1 || (int)$f['size'][$i] > 2 * 1024 * 1024) throw new RuntimeException('Each image must be 2 MB or smaller.');
+        $tmp = (string)($f['tmp_name'][$i] ?? '');
+        if (!is_uploaded_file($tmp)) throw new RuntimeException('Invalid uploaded file.');
+        $info = @getimagesize($tmp);
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        if (!$info || !in_array($mime, ['image/jpeg','image/png','image/webp'], true)) throw new RuntimeException('Only JPG, PNG and WebP images are allowed.');
+        if ($info[0] < 1 || $info[1] < 1 || $info[0] > 8000 || $info[1] > 8000 || ($info[0] * $info[1]) > 12000000) throw new RuntimeException('Image dimensions are not supported.');
+        $out[] = ['tmp'=>$tmp, 'mime'=>$mime, 'width'=>(int)$info[0], 'height'=>(int)$info[1], 'original'=>mb_substr(basename((string)$name), 0, 255)];
+    }
+    if (count($out) > 10) throw new RuntimeException('Maximum 10 images per upload.');
+    return $out;
+}
+function md_store_product_image(array $image): string {
+    $dir = '/var/www/tmdealer/public/uploads/products';
+    if (!is_dir($dir) || !is_writable($dir)) throw new RuntimeException('Image upload directory is not writable.');
+    $src = match ($image['mime']) {
+        'image/jpeg' => @imagecreatefromjpeg($image['tmp']),
+        'image/png' => @imagecreatefrompng($image['tmp']),
+        'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($image['tmp']) : false,
+        default => false
+    };
+    if (!$src) throw new RuntimeException('Unable to process image.');
+    $w = $image['width']; $h = $image['height'];
+    $scale = min(1, 1600 / max($w, $h));
+    $nw = max(1, (int)round($w * $scale)); $nh = max(1, (int)round($h * $scale));
+    $dst = imagecreatetruecolor($nw, $nh);
+    if ($image['mime'] !== 'image/jpeg') {
+        imagealphablending($dst, false); imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+        imagefilledrectangle($dst, 0, 0, $nw, $nh, $transparent);
+    }
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    $ext = $image['mime'] === 'image/jpeg' ? 'jpg' : ($image['mime'] === 'image/png' ? 'png' : 'webp');
+    $filename = bin2hex(random_bytes(20)).'.'.$ext;
+    $full = $dir.'/'.$filename;
+    $ok = match ($image['mime']) {
+        'image/jpeg' => imagejpeg($dst, $full, 88),
+        'image/png' => imagepng($dst, $full, 6),
+        'image/webp' => function_exists('imagewebp') ? imagewebp($dst, $full, 88) : false,
+        default => false
+    };
+    imagedestroy($src); imagedestroy($dst);
+    if (!$ok) { if (is_file($full)) @unlink($full); throw new RuntimeException('Unable to save image.'); }
+    @chmod($full, 0640);
+    return 'uploads/products/'.$filename;
+}
+function md_remove_product_image_file(string $relative): void {
+    if (!preg_match('~^uploads/products/[a-f0-9]{40}\.(?:jpg|png|webp)$~', $relative)) return;
+    $full = '/var/www/tmdealer/public/'.$relative;
+    if (is_file($full)) @unlink($full);
+}
+$message = '';
+$messageType = 'info';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_product') {
+    if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
+        $message = 'csrf'; $messageType = 'error';
+    } else {
+        $name = trim((string)($_POST['product_name'] ?? ''));
+        $model = trim((string)($_POST['model'] ?? ''));
+        $description = trim((string)($_POST['description'] ?? ''));
+        $origin = trim((string)($_POST['country_of_origin'] ?? 'Turkmenistan'));
+        $categoryId = (int)($_POST['category_id'] ?? 0);
+        $barcode = trim((string)($_POST['barcode'] ?? ''));
+        $storedFiles = [];
+        try {
+            if ($name === '' || $categoryId < 1 || mb_strlen($name) > 255 || mb_strlen($model) > 150 || mb_strlen($origin) > 100 || mb_strlen($barcode) > 255) throw new RuntimeException('Invalid fields');
+            $images = md_image_uploads();
+            $cat = $pdo->prepare("SELECT id FROM categories WHERE id=:id AND status='active' LIMIT 1");
+            $cat->execute(['id'=>$categoryId]);
+            if (!$cat->fetchColumn()) throw new RuntimeException('Invalid category');
+            $pdo->beginTransaction();
+            $ins = $pdo->prepare("INSERT INTO products (manufacturer_id, registered_by_profile_id, category_id, product_name, model, description, country_of_origin, status, submitted_at) VALUES (:mid,:profile,:cid,:name,:model,:description,:origin,'pending',NOW())");
+            $ins->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId,'cid'=>$categoryId,'name'=>$name,'model'=>$model !== '' ? $model : null,'description'=>$description !== '' ? $description : null,'origin'=>$origin !== '' ? $origin : 'Turkmenistan']);
+            $productId = (int)$pdo->lastInsertId();
+            $qr = 'TM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(6)));
+            $codeIns = $pdo->prepare("INSERT INTO product_codes (product_id, code_type, code_value, is_primary) VALUES (:pid,'QR',:code,1)");
+            $codeIns->execute(['pid'=>$productId,'code'=>$qr]);
+            if ($barcode !== '') {
+                $barIns = $pdo->prepare("INSERT INTO product_codes (product_id, code_type, code_value, is_primary) VALUES (:pid,'BARCODE',:code,0)");
+                $barIns->execute(['pid'=>$productId,'code'=>$barcode]);
+            }
+            $imgIns = $pdo->prepare("INSERT INTO product_images (product_id,image_path,image_name,is_primary,sort_order) VALUES (:pid,:path,:name,:primary,:sort)");
+            foreach ($images as $i => $image) {
+                $path = md_store_product_image($image); $storedFiles[] = $path;
+                $imgIns->execute(['pid'=>$productId,'path'=>$path,'name'=>$image['original'],'primary'=>$i===0?1:0,'sort'=>$i]);
+            }
+            $pdo->commit(); $message = 'saved'; $messageType = 'success';
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            foreach ($storedFiles as $path) md_remove_product_image_file($path);
+            error_log('TMDealer manufacturer product create: '.$e->getMessage());
+            $message = 'error'; $messageType = 'error';
+        }
+    }
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'edit_product') {
+    if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) { $message='csrf'; $messageType='error'; }
+    else {
+        $pid=(int)($_POST['product_id'] ?? 0); $name=trim((string)($_POST['product_name'] ?? ''));
+        $model=trim((string)($_POST['model'] ?? '')); $description=trim((string)($_POST['description'] ?? ''));
+        $origin=trim((string)($_POST['country_of_origin'] ?? 'Turkmenistan')); $categoryId=(int)($_POST['category_id'] ?? 0);
+        $storedFiles=[]; $deletedFiles=[];
+        try {
+            if ($pid<1 || $name==='' || mb_strlen($name)>255 || mb_strlen($model)>150 || mb_strlen($origin)>100) throw new RuntimeException('Invalid fields');
+            $images = md_image_uploads();
+            $owner=$pdo->prepare("SELECT id FROM products WHERE id=:pid AND manufacturer_id=:mid AND registered_by_profile_id=:profile AND status IN ('draft','pending','rejected') LIMIT 1");
+            $owner->execute(['pid'=>$pid,'mid'=>$manufacturerId,'profile'=>$businessProfileId]);
+            if (!$owner->fetchColumn()) throw new RuntimeException('Product cannot be edited');
+            $cat=$pdo->prepare("SELECT id FROM categories WHERE id=:id AND status='active' LIMIT 1"); $cat->execute(['id'=>$categoryId]);
+            if (!$cat->fetchColumn()) throw new RuntimeException('Invalid category');
+            $existing=$pdo->prepare("SELECT id,image_path,sort_order FROM product_images WHERE product_id=:pid ORDER BY sort_order,id");
+            $existing->execute(['pid'=>$pid]); $existingImages=$existing->fetchAll();
+            $deleteIds=array_values(array_unique(array_filter(array_map('intval',(array)($_POST['delete_image_ids'] ?? [])),static fn($v)=>$v>0)));
+            $remaining=array_values(array_filter($existingImages,static fn($im)=>!in_array((int)$im['id'],$deleteIds,true)));
+            if (count($remaining)+count($images)>10) throw new RuntimeException('Maximum 10 images per product.');
+            $pdo->beginTransaction();
+            $upd=$pdo->prepare("UPDATE products SET category_id=:cid,product_name=:name,model=:model,description=:description,country_of_origin=:origin WHERE id=:pid AND manufacturer_id=:mid AND registered_by_profile_id=:profile AND status IN ('draft','pending','rejected')");
+            $upd->execute(['cid'=>$categoryId,'name'=>$name,'model'=>$model!==''?$model:null,'description'=>$description!==''?$description:null,'origin'=>$origin!==''?$origin:'Turkmenistan','pid'=>$pid,'mid'=>$manufacturerId,'profile'=>$businessProfileId]);
+            if ($deleteIds) {
+                $del=$pdo->prepare("DELETE FROM product_images WHERE id=:id AND product_id=:pid");
+                foreach ($deleteIds as $imageId) {
+                    foreach ($existingImages as $im) if ((int)$im['id']===$imageId) $deletedFiles[]=$im['image_path'];
+                    $del->execute(['id'=>$imageId,'pid'=>$pid]);
+                }
+            }
+            $imgIns=$pdo->prepare("INSERT INTO product_images (product_id,image_path,image_name,is_primary,sort_order) VALUES (:pid,:path,:name,0,:sort)");
+            $maxOrder=-1;
+            foreach ($remaining as $im) $maxOrder=max($maxOrder,(int)$im['sort_order']);
+            foreach ($images as $i=>$image) {
+                $path=md_store_product_image($image); $storedFiles[]=$path;
+                $imgIns->execute(['pid'=>$pid,'path'=>$path,'name'=>$image['original'],'sort'=>$maxOrder+$i+1]);
+            }
+            $primaryId=(int)($_POST['primary_image_id'] ?? 0);
+            $pdo->prepare("UPDATE product_images SET is_primary=0 WHERE product_id=:pid")->execute(['pid'=>$pid]);
+            if ($primaryId>0) {
+                $set=$pdo->prepare("UPDATE product_images SET is_primary=1 WHERE id=:id AND product_id=:pid");
+                $set->execute(['id'=>$primaryId,'pid'=>$pid]);
+            } else {
+                $first=$pdo->prepare("SELECT id FROM product_images WHERE product_id=:pid ORDER BY sort_order,id LIMIT 1");
+                $first->execute(['pid'=>$pid]); $firstId=$first->fetchColumn();
+                if ($firstId) $pdo->prepare("UPDATE product_images SET is_primary=1 WHERE id=:id AND product_id=:pid")->execute(['id'=>$firstId,'pid'=>$pid]);
+            }
+            $pdo->commit();
+            foreach ($deletedFiles as $path) md_remove_product_image_file((string)$path);
+            $message='updated'; $messageType='success';
+        } catch(Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            foreach ($storedFiles as $path) md_remove_product_image_file($path);
+            error_log('TMDealer manufacturer product edit: '.$e->getMessage()); $message='error'; $messageType='error';
+        }
+    }
+}
+$categories = $pdo->query("SELECT id, category_name FROM categories WHERE status='active' ORDER BY category_name")->fetchAll();
+$editProduct = null;
+if (isset($_GET['edit'])) { $ep=$pdo->prepare("SELECT * FROM products WHERE id=:pid AND manufacturer_id=:mid AND registered_by_profile_id=:profile AND status IN ('draft','pending','rejected') LIMIT 1"); $ep->execute(['pid'=>(int)$_GET['edit'],'mid'=>$manufacturerId,'profile'=>$businessProfileId]); $editProduct=$ep->fetch() ?: null; }
+$editImages=[];
+if ($editProduct) { $ei=$pdo->prepare("SELECT id,image_path,is_primary,sort_order FROM product_images WHERE product_id=:pid ORDER BY sort_order,id"); $ei->execute(['pid'=>(int)$editProduct['id']]); $editImages=$ei->fetchAll(); }
+$ps = $pdo->prepare("SELECT p.id,p.product_name,p.model,p.status,p.created_at, (SELECT pc.code_value FROM product_codes pc WHERE pc.product_id=p.id AND pc.code_type='QR' AND pc.is_primary=1 LIMIT 1) AS qr_code FROM products p WHERE p.manufacturer_id=:mid AND p.registered_by_profile_id=:profile ORDER BY p.created_at DESC,p.id DESC");
+$ps->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $products = $ps->fetchAll();
+$cs = $pdo->prepare("SELECT pc.code_value,pc.code_type,pc.created_at,p.product_name FROM product_codes pc INNER JOIN products p ON p.id=pc.product_id WHERE p.manufacturer_id=:mid AND p.registered_by_profile_id=:profile ORDER BY pc.created_at DESC,pc.id DESC LIMIT 100");
+$cs->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $codes = $cs->fetchAll();
+$ss = $pdo->prepare("SELECT COUNT(*) FROM scan_history sh INNER JOIN products p ON p.id=sh.product_id WHERE p.manufacturer_id=:mid AND sh.result='found'");
+$ss->execute(['mid'=>$manufacturerId]); $checks = (int)$ss->fetchColumn();
+$csrf = tm_csrf_token();
+?>
+<!doctype html><html lang="<?=md_h($lang)?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=md_h($tr['title'])?> - TMDealer</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1d2939;font-family:Arial,sans-serif}.top{background:#fff;border-bottom:1px solid #eaecf0;padding:16px 22px}.inner,main{max-width:1100px;margin:auto}.inner{display:flex;justify-content:space-between;align-items:center;gap:12px}.logo{font-size:23px;font-weight:bold;color:#175cd3;text-decoration:none}.actions{display:flex;gap:12px;align-items:center}select,button,input,textarea{font:inherit}.lang{padding:8px;border:1px solid #d0d5dd;border-radius:7px;background:white}button,.btn{border:0;border-radius:7px;padding:11px 16px;background:#175cd3;color:white;text-decoration:none;cursor:pointer}.logout{background:none;color:#d92d20}main{padding:30px 18px 50px}h1{margin:0 0 7px}.muted{color:#667085}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:24px 0}.card,.panel{background:white;border:1px solid #eaecf0;border-radius:12px;padding:20px}.card strong{display:block;font-size:25px;margin-top:8px}.panel{margin:18px 0}.panel h2{margin:0 0 16px;font-size:19px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field input,.field textarea,.field select{width:100%;padding:11px;border:1px solid #d0d5dd;border-radius:7px}.field textarea{min-height:85px}.image-grid,.preview{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.image-item{width:140px;border:1px solid #eaecf0;border-radius:8px;padding:8px;font-size:12px}.image-item img,.preview img{width:120px;height:100px;object-fit:cover;border-radius:6px;display:block}.image-item span{display:block;margin-top:6px}.preview img{border:1px solid #eaecf0;padding:3px}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px;border-bottom:1px solid #eaecf0;white-space:nowrap}th{color:#667085}.badge{padding:4px 9px;border-radius:15px;background:#fff7e6;color:#b54708}.btn.small{padding:7px 10px;font-size:13px}.btn.secondary{background:#667085}.message{padding:12px;border-radius:7px;margin:15px 0;background:#eff4ff;color:#175cd3}.message.success{background:#ecfdf3;color:#027a48}.message.error{background:#fef3f2;color:#b42318}.note{font-size:13px;color:#667085;margin-top:12px}@media(max-width:650px){.cards{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.top{padding:13px}.inner{flex-wrap:wrap}main{padding:24px 13px}}</style></head><body>
+<header class="top"><div class="inner"><a class="logo" href="/dashboard">TMDealer</a><div class="actions"><select class="lang" aria-label="<?=md_h($tr['language'])?>" onchange="location.href='/dashboard?lang='+this.value"><option value="en" <?=$lang==='en'?'selected':''?>>English</option><option value="ru" <?=$lang==='ru'?'selected':''?>>Русский</option><option value="tk" <?=$lang==='tk'?'selected':''?>>Türkmençe</option></select><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><button class="logout" type="submit"><?=md_h($tr['logout'])?></button></form></div></div></header>
+<main><h1><?=md_h($tr['welcome'])?>, <?=md_h($user['full_name'])?>!</h1><p class="muted"><?=md_h($company['company_name'])?> — <?=md_h($tr['subtitle'])?></p>
+<div class="cards"><div class="card"><?=md_h($tr['total'])?><strong><?=count($products)?></strong></div><div class="card"><?=md_h($tr['checks'])?><strong><?=$checks?></strong></div><div class="card"><?=md_h($tr['company'])?><strong style="font-size:18px"><?=md_h($company['company_name'])?></strong></div></div>
+<?php if($message!==''):?><div class="message <?=md_h($messageType)?>"><?=md_h($tr[$message]??$tr['error'])?></div><?php endif;?>
+<?php if($editProduct):?><section class="panel"><h2><?=md_h($tr['edit_title'])?> #<?=(int)$editProduct['id']?></h2><form method="post" enctype="multipart/form-data" action="/dashboard"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="edit_product"><input type="hidden" name="product_id" value="<?=(int)$editProduct['id']?>"><div class="formgrid"><label class="field"><span><?=md_h($tr['name'])?> *</span><input name="product_name" maxlength="255" required value="<?=md_h($editProduct['product_name'])?>"></label><label class="field"><span><?=md_h($tr['model'])?></span><input name="model" maxlength="150" value="<?=md_h($editProduct['model'])?>"></label><label class="field"><span><?=md_h($tr['category'])?> *</span><select name="category_id" required><?php foreach($categories as $cat):?><option value="<?=(int)$cat['id']?>" <?=((int)$cat['id']===(int)$editProduct['category_id'])?'selected':''?>><?=md_h($cat['category_name'])?></option><?php endforeach;?></select></label><label class="field"><span><?=md_h($tr['origin'])?></span><input name="country_of_origin" maxlength="100" value="<?=md_h($editProduct['country_of_origin'])?>"></label><label class="field full"><span><?=md_h($tr['description'])?></span><textarea name="description"><?=md_h($editProduct['description'])?></textarea></label><div class="field full"><span><?=md_h($tr['images'])?></span><div class="image-grid"><?php foreach($editImages as $im):?><label class="image-item"><img src="/<?=md_h($im['image_path'])?>" alt=""><span><input type="radio" name="primary_image_id" value="<?=(int)$im['id']?>" <?=$im['is_primary']?'checked':''?>> <?=md_h($tr['primary'])?></span><span><input type="checkbox" name="delete_image_ids[]" value="<?=(int)$im['id']?>"> <?=md_h($tr['delete_image'])?></span></label><?php endforeach;?></div><input type="file" name="product_images[]" accept="image/jpeg,image/png,image/webp" multiple><small class="note"><?=md_h($tr['images_help'])?></small><div class="preview" data-preview></div></div></div><button type="submit" style="margin-top:15px"><?=md_h($tr['update'])?></button> <a class="btn secondary" href="/dashboard">×</a></form></section><?php endif;?>
+<section class="panel"><h2><?=md_h($tr['add'])?></h2><form method="post" enctype="multipart/form-data" action="/dashboard"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="add_product"><div class="formgrid"><label class="field"><span><?=md_h($tr['name'])?> *</span><input name="product_name" maxlength="255" required></label><label class="field"><span><?=md_h($tr['model'])?></span><input name="model" maxlength="150"></label><label class="field"><span><?=md_h($tr['category'])?> *</span><select name="category_id" required><option value="">—</option><?php foreach($categories as $cat):?><option value="<?= (int)$cat['id']?>"><?=md_h($cat['category_name'])?></option><?php endforeach;?></select></label><label class="field"><span><?=md_h($tr['origin'])?></span><input name="country_of_origin" maxlength="100" value="Turkmenistan"></label><label class="field"><span><?=md_h($tr['barcode'])?></span><input name="barcode" maxlength="255"></label><label class="field full"><span><?=md_h($tr['description'])?></span><textarea name="description"></textarea></label><div class="field full"><span><?=md_h($tr['images'])?></span><input type="file" name="product_images[]" accept="image/jpeg,image/png,image/webp" multiple><small class="note"><?=md_h($tr['images_help'])?></small><div class="preview" data-preview></div></div></div><button type="submit" style="margin-top:15px"><?=md_h($tr['save'])?></button><p class="note"><?=md_h($tr['review_note'])?></p></form></section>
+<section class="panel"><h2><?=md_h($tr['products'])?></h2><div class="tablewrap"><table><thead><tr><th>ID</th><th><?=md_h($tr['product'])?></th><th><?=md_h($tr['model'])?></th><th><?=md_h($tr['code'])?></th><th><?=md_h($tr['status'])?></th><th><?=md_h($tr['created'])?></th><th><?=md_h($tr['edit'])?></th></tr></thead><tbody><?php if(!$products):?><tr><td colspan="7"><?=md_h($tr['no_products'])?></td></tr><?php else:foreach($products as $p):?><tr><td><?=(int)$p['id']?></td><td><?=md_h($p['product_name'])?></td><td><?=md_h($p['model'])?></td><td><?=md_h($p['qr_code'])?></td><td><span class="badge"><?=md_h($tr[$p['status']]??$p['status'])?></span></td><td><?=md_h($p['created_at'])?></td><td><?php if(in_array($p['status'],['draft','pending','rejected'],true)):?><a class="btn small" href="/dashboard?edit=<?=(int)$p['id']?>"><?=md_h($tr['edit'])?></a><?php endif;?> <?php if(!empty($p['qr_code'])):?><a class="btn small secondary" href="/dashboard?qr=<?=(int)$p['id']?>"><?=md_h($tr['qr_download'])?></a><?php endif;?></td></tr><?php endforeach;endif;?></tbody></table></div></section>
+<section class="panel"><h2><?=md_h($tr['codes'])?></h2><div class="tablewrap"><table><thead><tr><th><?=md_h($tr['product'])?></th><th><?=md_h($tr['type'])?></th><th><?=md_h($tr['code'])?></th><th><?=md_h($tr['created'])?></th><th><?=md_h($tr['edit'])?></th></tr></thead><tbody><?php if(!$codes):?><tr><td colspan="4"><?=md_h($tr['no_codes'])?></td></tr><?php else:foreach($codes as $c):?><tr><td><?=md_h($c['product_name'])?></td><td><?=md_h($c['code_type'])?></td><td><?=md_h($c['code_value'])?></td><td><?=md_h($c['created_at'])?></td></tr><?php endforeach;endif;?></tbody></table></div></section>
+<div class="actions"><a class="btn" href="/account"><?=md_h($tr['settings'])?></a><a class="btn" href="/"><?=md_h($tr['home'])?></a></div></main><script>
+document.querySelectorAll('input[type="file"][name="product_images[]"]').forEach(function(input){
+ input.addEventListener('change',function(){
+  const box=input.parentElement.querySelector('[data-preview]'); if(!box)return; box.innerHTML='';
+  Array.from(input.files).forEach(function(file){
+   if(!/^image\\/(jpeg|png|webp)$/.test(file.type))return;
+   const img=document.createElement('img'); img.alt=file.name; img.src=URL.createObjectURL(file); box.appendChild(img);
+  });
+ });
+});
+</script></body></html>
