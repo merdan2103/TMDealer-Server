@@ -28,6 +28,8 @@ try {
             sh.code_value,
             sh.result,
             sh.scanned_at,
+            pp.purchased_at,
+            (pp.id IS NOT NULL) AS is_purchased,
             p.product_name,
             p.model,
             m.company_name AS manufacturer_name,
@@ -36,6 +38,8 @@ try {
          LEFT JOIN products p ON p.id = sh.product_id
          LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
          LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN product_codes pc ON pc.code_value = sh.code_value
+         LEFT JOIN product_purchases pp ON pp.product_code_id = pc.id AND pp.user_id = sh.user_id
          WHERE sh.user_id = :user_id
          ORDER BY sh.scanned_at DESC, sh.id DESC
          LIMIT :limit OFFSET :offset"

@@ -83,6 +83,11 @@ $text = [
 
 $t = $text[$lang];
 
+$returnTo = (string) ($_GET['return'] ?? $_POST['return'] ?? '');
+if (!preg_match('~^/verify/[A-Z0-9-]{5,100}$|^/retail-seller$~', $returnTo)) {
+    $returnTo = '';
+}
+
 $error = '';
 $fullName = '';
 $username = '';
@@ -168,6 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->commit();
 
                 $_SESSION['pending_verification_user_id'] = $userId;
+                $_SESSION['pending_verification_return_to'] = $returnTo;
                 $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
                 try {
@@ -281,6 +287,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
     <form method="POST" action="/register" autocomplete="on">
+        <input type="hidden" name="return"
+               value="<?= htmlspecialchars($returnTo, ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="csrf_token"
                value="<?= htmlspecialchars(tm_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
@@ -321,7 +329,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="links">
         <?= htmlspecialchars($t['already'], ENT_QUOTES, 'UTF-8') ?>
-        <a href="/login"><?= htmlspecialchars($t['signin'], ENT_QUOTES, 'UTF-8') ?></a>
+        <a href="/login<?= $returnTo !== '' ? '?return=' . rawurlencode($returnTo) : '' ?>"><?= htmlspecialchars($t['signin'], ENT_QUOTES, 'UTF-8') ?></a>
         <br><br>
         <a href="/"><?= htmlspecialchars($t['home'], ENT_QUOTES, 'UTF-8') ?></a>
     </div>

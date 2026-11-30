@@ -92,6 +92,8 @@ $text = [
 $t = $text[$lang];
 $error = '';
 $identifier = '';
+$returnTo = (string)($_GET['return'] ?? $_POST['return'] ?? '');
+if (!preg_match('~^/verify/[A-Z0-9-]{5,100}$|^/retail-seller$~', $returnTo)) $returnTo = '';
 
 $currentUser = tm_current_user();
 
@@ -99,7 +101,7 @@ if (
     $currentUser !== null
     && in_array($currentUser['role'], ['user', 'manufacturer'], true)
 ) {
-    header('Location: /dashboard', true, 303);
+    header('Location: ' . ($returnTo !== '' ? $returnTo : '/dashboard'), true, 303);
     exit;
 }
 
@@ -155,7 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $update->execute(['id' => (int) $user['id']]);
 
-                header('Location: /dashboard', true, 303);
+                header('Location: ' . ($returnTo !== '' ? $returnTo : '/dashboard'), true, 303);
                 exit;
             }
         } catch (Throwable $e) {
@@ -327,6 +329,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST" action="/login">
+            <input type="hidden" name="return" value="<?= htmlspecialchars($returnTo, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="csrf_token"
                    value="<?= htmlspecialchars(tm_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
@@ -356,7 +359,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="links">
             <?= htmlspecialchars($t['no_account'], ENT_QUOTES, 'UTF-8') ?>
-            <a href="/register">
+            <a href="/register<?= $returnTo !== '' ? '?return=' . rawurlencode($returnTo) : '' ?>">
                 <?= htmlspecialchars($t['register'], ENT_QUOTES, 'UTF-8') ?>
             </a>
             <br>
