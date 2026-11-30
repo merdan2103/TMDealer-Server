@@ -102,7 +102,7 @@ function tm_send_verification_email(
     string $fullName,
     string $code
 ): void {
-    require_once '/opt/tmdealer-mailer/vendor/autoload.php';
+    require_once '/var/www/tmdealer/vendor/autoload.php';
 
     $config = require '/etc/tmdealer/mail.php';
 
@@ -159,7 +159,7 @@ function tm_send_password_reset_email(
     string $fullName,
     string $resetUrl
 ): void {
-    require_once '/opt/tmdealer-mailer/vendor/autoload.php';
+    require_once '/var/www/tmdealer/vendor/autoload.php';
 
     $config = require '/etc/tmdealer/mail.php';
 
@@ -215,5 +215,39 @@ function tm_send_password_reset_email(
         "Hello {$fullName}, use this link to reset your TMDealer password: "
         . "{$resetUrl}. The link is valid for 30 minutes.";
 
+    $mail->send();
+}
+
+
+/** Send a one-time numeric password recovery code. */
+function tm_send_password_reset_code_email(
+    string $recipient,
+    string $fullName,
+    string $code
+): void {
+    require_once '/var/www/tmdealer/vendor/autoload.php';
+    $config = require '/etc/tmdealer/mail.php';
+    $mail = new PHPMailer\\PHPMailer\\PHPMailer(true);
+    $mail->isSMTP();
+    $mail->Host = $config['host'];
+    $mail->SMTPAuth = true;
+    $mail->Username = $config['username'];
+    $mail->Password = $config['password'];
+    $mail->SMTPSecure = PHPMailer\\PHPMailer\\PHPMailer::ENCRYPTION_STARTTLS;
+    $mail->Port = (int) $config['port'];
+    $mail->CharSet = 'UTF-8';
+    $mail->setFrom($config['from_email'], $config['from_name']);
+    $mail->addAddress($recipient, $fullName);
+    $safeName = htmlspecialchars($fullName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safeCode = htmlspecialchars($code, ENT_QUOTES, 'UTF-8');
+    $mail->isHTML(true);
+    $mail->Subject = 'TMDealer - Password Recovery Code';
+    $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto">'
+        . '<h2>TMDealer Password Recovery</h2><p>Hello ' . $safeName . ',</p>'
+        . '<p>Your password recovery code is:</p>'
+        . '<div style="font-size:32px;font-weight:bold;letter-spacing:8px;padding:15px;background:#f2f4f7;text-align:center">'
+        . $safeCode . '</div><p>This code is valid for 10 minutes and can be used once.</p>'
+        . '<p>If you did not request this, ignore this email.</p><p>TMDealer Team</p></div>';
+    $mail->AltBody = "Hello {$fullName}, your TMDealer password recovery code is {$code}. It is valid for 10 minutes.";
     $mail->send();
 }
