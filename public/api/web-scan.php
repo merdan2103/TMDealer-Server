@@ -83,6 +83,13 @@ try {
             $pdo->rollBack();
             web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
         }
+        // Protect against legacy seller records created before sold_at was reliably maintained.
+        $historyCheck = $pdo->prepare("SELECT EXISTS(SELECT 1 FROM product_sales WHERE product_code_id=:sale_code) OR EXISTS(SELECT 1 FROM product_purchases WHERE product_code_id=:purchase_code)");
+        $historyCheck->execute(['sale_code'=>$qr['id'],'purchase_code'=>$qr['id']]);
+        if ((int)$historyCheck->fetchColumn() === 1) {
+            $pdo->rollBack();
+            web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
+        }
         $valid = $pdo->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
         $valid->execute(['pid'=>$qr['product_id']]);
         if (!$valid->fetchColumn()) { $pdo->rollBack(); web_scan_respond(404,['success'=>false,'message'=>'Published product not found']); }
