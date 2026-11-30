@@ -459,7 +459,7 @@ main{max-width:1540px;padding:38px 42px 70px}
 .dashboard-hero{min-height:240px;padding:38px 44px;border:1px solid #dceafd;border-radius:23px;background:radial-gradient(circle at 88% 16%,#dff1ff 0,transparent 34%),linear-gradient(112deg,#fff 0%,#f4f9ff 58%,#eaf5ff 100%);box-shadow:0 14px 38px rgba(28,82,142,.075)}
 .dashboard-hero:after{width:350px;height:350px;right:60px;top:-185px;background:rgba(32,191,99,.075)}
 .hero-eyebrow{color:#41638d}.hero-dot{background:#20bf63}.dashboard-hero h1{font-size:32px;color:#10234b}.dashboard-hero p{color:#5b6f8d;font-size:15px}
-.hero-status{background:#effbf4;border-color:#d8f1e2;color:#16804a}.hero-symbol{width:138px;height:138px}
+.hero-status{background:#effbf4;border-color:#d8f1e2;color:#16804a}.hero-symbol{width:150px;height:150px;display:grid;place-items:center}.hero-symbol .hero-logo{width:100%;height:100%}
 .stats-heading{margin:0 0 17px}.stats-heading h2{font-size:21px;color:#142c52}.stats-heading span{color:#8295b1}
 .cards{gap:17px;margin:0 0 23px}.card{background:#fff;border:1px solid #e5edf7;border-radius:16px;padding:22px 23px;min-height:126px;box-shadow:0 5px 18px rgba(22,57,99,.035);font-size:13px;color:#657894}.card strong{font-size:34px;color:#102b55;margin-top:15px}.card:nth-child(2):before{background:#20bf63}.card:nth-child(5):before{background:#1689ee}.card:nth-child(6):before{background:#20bf9b}
 .company-strip{border-radius:15px;background:linear-gradient(100deg,#fff,#f4fcf7);border-color:#e0f0e6;padding:18px 21px}
@@ -474,17 +474,11 @@ button:hover,.btn:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(8,
 table{font-size:13px}th{background:#f6f9fd;color:#627794}th,td{padding:15px 13px;border-color:#edf2f8}tbody tr:hover{background:#f7fbff}
 .profile-row{border-color:#e6edf6;border-radius:12px;padding:16px}.badge{border-radius:30px;background:#ecfdf3;color:#16804a}
 .message{border-radius:11px}.note{color:#73849d}
-@media(max-width:680px){.sidebar{padding:12px 14px}.brand{padding-bottom:12px}.topbar{height:62px}.dashboard-hero{padding:25px 21px;border-radius:17px}.dashboard-hero h1{font-size:25px}.hero-symbol{width:82px;height:82px;flex-basis:82px}main{padding:22px 14px 42px}.panel{padding:18px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:16px;min-height:100px}.card strong{font-size:27px}}
+@media(max-width:680px){.sidebar{padding:12px 14px}.brand{padding-bottom:12px}.topbar{height:62px}.dashboard-hero{padding:25px 21px;border-radius:17px}.dashboard-hero h1{font-size:25px}.hero-symbol{width:92px;height:92px;flex-basis:92px}.brand-mark{width:46px;height:46px;flex-basis:46px}main{padding:22px 14px 42px}.panel{padding:18px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card{padding:16px;min-height:100px}.card strong{font-size:27px}}
 @media(max-width:390px){.cards{grid-template-columns:1fr}.top-user span:last-child{display:none}}
 </style></head><body>
 <aside class="sidebar"><a class="brand" href="/" aria-label="TMDealer home">
-<svg class="brand-mark" viewBox="0 0 48 48" role="img" aria-label="TMDealer">
-  <rect x="1" y="1" width="46" height="46" rx="13" fill="#fff" stroke="#e5edff"/>
-  <path d="M8 10h17v4H19v12h-5V14H8z" fill="#2457d6"/>
-  <path d="M27 10h12v4H27zM27 16h5v5h-5zM34 16h5v5h-5zM27 23h5v5h-5z" fill="#2457d6"/>
-  <path d="M9 31h7v7H9zM18 31h4v4h-4zM25 31h5v7h-5z" fill="#2457d6"/>
-  <path d="M34 28l3 3 5-6" fill="none" stroke="#22a06b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<img class="brand-mark" src="data:image/webp;base64,LOGO_DATA" alt="TMDealer">
 <span class="brand-name"><span>TM</span>Dealer</span>
 </a><div class="nav-caption">Workspace</div><nav class="nav"><a class="active" href="#overview"><span class="nav-icon">▦</span>Dashboard</a><?php if($hasManufacturerAccess):?><a href="#products"><span class="nav-icon">▣</span>My Products</a><a href="#add-product"><span class="nav-icon">＋</span>Add Product</a><a href="#codes"><span class="nav-icon">▤</span>Product Codes</a><?php endif;?><a href="#business-profiles"><span class="nav-icon">▧</span>Business Profiles</a><a href="#account-settings"><span class="nav-icon">⚙</span>Account Settings</a></nav><div class="sidebar-bottom">TMDealer<br>Product authenticity platform</div></aside><header class="topbar"><div class="actions"><div class="top-user"><span class="top-avatar"><?=md_h(mb_strtoupper(mb_substr((string)$user['full_name'],0,1)))?></span><span><?=md_h($user['full_name'])?></span></div><a class="btn secondary" href="/"><?=md_h($tr['home'])?></a><select class="lang" aria-label="<?=md_h($tr['language'])?>" onchange="location.href='/dashboard?lang='+this.value"><option value="en" <?=$lang==='en'?'selected':''?>>English</option><option value="ru" <?=$lang==='ru'?'selected':''?>>Русский</option><option value="tk" <?=$lang==='tk'?'selected':''?>>Türkmençe</option></select><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><button class="logout" type="submit"><?=md_h($tr['logout'])?></button></form></div></header>
 <main><section class="dashboard-view <?=$editProduct ? '' : 'is-active'?>" id="overview">
@@ -496,13 +490,7 @@ table{font-size:13px}th{background:#f6f9fd;color:#627794}th,td{padding:15px 13px
     <div class="hero-foot"><span class="hero-status"><i></i> <?= $hasManufacturerAccess ? ($lang==='ru' ? 'Подтверждённый бизнес-профиль' : ($lang==='tk' ? 'Tassyklanan iş profili' : 'Verified business profile')) : ($lang==='ru' ? 'Личный кабинет' : ($lang==='tk' ? 'Şahsy hasap' : 'Account workspace')) ?></span><span class="hero-caption"><?= $lang==='ru' ? 'Удобное управление подлинностью продукции' : ($lang==='tk' ? 'Harytlaryň hakyk ylygyny dolandyrmagyň amatly usuly' : 'A smarter way to manage product authenticity') ?></span></div>
   </div>
   <div class="hero-symbol" aria-hidden="true">
-    <svg viewBox="0 0 120 120">
-      <rect x="9" y="9" width="102" height="102" rx="25" fill="#fff" stroke="#dce7ff" stroke-width="2"/>
-      <path d="M28 29h35v8H50v27H40V37H28z" fill="#2457d6"/>
-      <path d="M70 29h21v8H70zM70 42h8v8h-8zM83 42h8v8h-8zM70 55h8v8h-8z" fill="#2457d6"/>
-      <path d="M28 76h13v13H28zM46 76h8v8h-8zM59 76h13v13H59z" fill="#2457d6"/>
-      <path d="M76 76l8 8 13-17" fill="none" stroke="#22a06b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
+    <img class="hero-logo" src="data:image/webp;base64,LOGO_DATA" alt="TMDealer">
   </div>
 </div>
 <?php if($hasManufacturerAccess):?><div class="stats-heading"><span><?= $lang==='ru' ? 'ВАШ КАБИНЕТ' : ($lang==='tk' ? 'SIZIŇ PANELIŇIZ' : 'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru' ? 'Обзор компании' : ($lang==='tk' ? 'Kompaniýa syny' : 'Business overview') ?></h2></div><div class="cards">
