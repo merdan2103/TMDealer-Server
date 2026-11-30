@@ -43,7 +43,6 @@ try {
             seller.full_name AS sold_by_name,
             pp.id AS purchase_id,
             pp.purchased_at,
-            buyer.full_name AS purchased_by_name,
             p.id AS product_id,
             p.product_name,
             p.model,
@@ -57,7 +56,6 @@ try {
         INNER JOIN categories c ON c.id = p.category_id
         LEFT JOIN users seller ON seller.id = pc.sold_by
         LEFT JOIN product_purchases pp ON pp.product_code_id = pc.id
-        LEFT JOIN users buyer ON buyer.id = pp.buyer_user_id
         WHERE pc.code_value = :code
           AND p.status = 'published'
           AND m.status = 'approved'
