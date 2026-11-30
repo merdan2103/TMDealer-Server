@@ -11,7 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $profiles=$q->fetchAll(PDO::FETCH_ASSOC);
     $activeQ=$db->prepare('SELECT profile_id FROM api_token_profiles WHERE token_id=:tid LIMIT 1');
     $activeQ->execute(['tid'=>$user['token_id']]); $activeId=$activeQ->fetchColumn();
-    profile_reply(200,['success'=>true,'profiles'=>$profiles,'active_profile_id'=>$activeId!==false?(int)$activeId:null]);
+    $brandQ=$db->query("SELECT id,company_name FROM manufacturers WHERE status='approved' ORDER BY company_name ASC,id ASC");
+    $brands=$brandQ->fetchAll(PDO::FETCH_ASSOC);
+    profile_reply(200,['success'=>true,'profiles'=>$profiles,'active_profile_id'=>$activeId!==false?(int)$activeId:null,'available_brands'=>$brands]);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') profile_reply(405,['success'=>false,'message'=>'Method not allowed']);
 $body=json_decode(file_get_contents('php://input'),true);
