@@ -178,6 +178,39 @@ h1{font-size:25px;margin:0 0 22px}
                 <div class="value code"><?= e((string)$product['code_value']) ?></div>
             </div>
 
+            <?php
+            require_once '/var/www/tmdealer/app/auth.php';
+            tm_start_session();
+            $viewer = tm_current_user();
+            $buyerPurchase = null;
+            if ($viewer && ($viewer['role'] ?? '') === 'user') {
+                $checkPurchase = $pdo->prepare("SELECT pp.id,pp.purchased_at FROM product_purchases pp JOIN product_codes pc ON pc.id=pp.product_code_id WHERE pc.code_value=:code AND pp.user_id=:uid LIMIT 1");
+                $checkPurchase->execute(['code'=>$code,'uid'=>(int)$viewer['id']]);
+                $buyerPurchase = $checkPurchase->fetch(PDO::FETCH_ASSOC) ?: null;
+            }
+            ?>
+            <?php if ($buyerPurchase): ?>
+                <div class="status">✓ Вы подтвердили покупку этого товара.</div>
+            <?php elseif ($viewer && ($viewer['role'] ?? '') === 'user'): ?>
+                <button type="button" id="confirm-purchase" style="width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Я купил этот товар</button>
+                <div id="purchase-result" role="status" aria-live="polite"></div>
+                <script>
+                document.getElementById('confirm-purchase').addEventListener('click', async function () {
+                    if (!confirm('Подтвердить покупку этого товара?')) return;
+                    this.disabled = true;
+                    const result = document.getElementById('purchase-result');
+                    try {
+                        const response = await fetch('/api/web-purchase', {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':<?=json_encode(tm_csrf_token())?>},body:JSON.stringify({code:<?=json_encode($code)?>})});
+                        const data = await response.json();
+                        if (!response.ok || !data.success) throw new Error(data.message || 'Не удалось подтвердить покупку');
+                        result.className='status'; result.textContent='Покупка подтверждена. Спасибо!'; this.remove();
+                    } catch (error) { result.className='status error'; result.textContent=error.message; this.disabled=false; }
+                });
+                </script>
+            <?php else: ?>
+                <div class="status">Чтобы подтвердить покупку, <a href="/login?return=<?=rawurlencode('/verify/'.$code)?>">войдите</a> или <a href="/register?return=<?=rawurlencode('/verify/'.$code)?>">создайте аккаунт</a>.</div>
+            <?php endif; ?>
+
             <div class="footer">
                 Сведения предоставлены системой TMDealer.
                 Регистрация кода сама по себе не гарантирует физическую подлинность товара.
