@@ -636,6 +636,7 @@ document.querySelectorAll('input[type="file"][name="product_images[]"]').forEach
 (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const sel=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;sel.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
 (function(){
  const links=[...document.querySelectorAll('.nav a[href^="#"]')];
+ const quickLinks=[...document.querySelectorAll('[data-dashboard-action][href^=\"#\"]')];
  const views=[...document.querySelectorAll('main > .dashboard-view, main > section.dashboard-view')];
  function showView(id,updateUrl){
    let target=document.getElementById(id);
@@ -646,6 +647,10 @@ document.querySelectorAll('input[type="file"][name="product_images[]"]').forEach
    window.scrollTo({top:0,behavior:'auto'});
  }
  links.forEach(link=>link.addEventListener('click',event=>{
+   event.preventDefault();
+   showView(link.getAttribute('href').slice(1),true);
+ }));
+ quickLinks.forEach(link=>link.addEventListener('click',event=>{
    event.preventDefault();
    showView(link.getAttribute('href').slice(1),true);
  }));
