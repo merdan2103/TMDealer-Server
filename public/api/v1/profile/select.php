@@ -6,7 +6,11 @@ $user=api_require_user();
 $input=json_decode(file_get_contents('php://input') ?: '{}',true);
 if (!is_array($input)) api_json_response(400,['success'=>false,'message'=>'Invalid JSON']);
 $db=tm_db();
-if (($input['action'] ?? '') === 'customer') {
+$action=(string)($input['action']??'switch');
+if (!in_array($action,['switch','customer'],true)) {
+    api_json_response(422,['success'=>false,'message'=>'Invalid profile selection action']);
+}
+if ($action === 'customer') {
     if (($user['role'] ?? '') !== 'user') {
         api_json_response(403,['success'=>false,'message'=>'Only customer accounts can switch to the customer profile']);
     }
