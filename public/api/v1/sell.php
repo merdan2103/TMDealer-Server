@@ -21,9 +21,8 @@ try {
     $st->execute(['tid'=>$user['token_id'],'uid'=>$user['id']]);
     $profile=$st->fetch(PDO::FETCH_ASSOC);
      $isRetailSeller = $profile && $profile['profile_type']==='retail_seller' && $profile['status']==='approved';
-    $isOrdinaryUser = $user['role']==='user' && !$profile;
-    if (!$isRetailSeller && !$isOrdinaryUser) {
-        $db->rollBack(); api_json_response(403,['success'=>false,'message'=>'Select an approved Retail Seller profile or use an ordinary user account to register a sale']);
+    if (!$isRetailSeller) {
+        $db->rollBack(); api_json_response(403,['success'=>false,'message'=>'Only an approved Retail Seller profile can register a sale']);
     }
 
     $buyerConsent = false;
@@ -40,8 +39,6 @@ try {
         if (!$buyerConsent && ($buyerName!=='' || $buyerPhone!=='')) {
             $db->rollBack(); api_json_response(422,['success'=>false,'message'=>'Buyer details must be omitted for an anonymous sale']);
         }
-    } elseif ($buyerName!=='' || $buyerPhone!=='') {
-        $db->rollBack(); api_json_response(403,['success'=>false,'message'=>'Buyer details require an approved Retail Seller profile and buyer consent']);
     }
     if (mb_strlen($buyerName)>150 || mb_strlen($buyerPhone)>40) {
         $db->rollBack(); api_json_response(422,['success'=>false,'message'=>'Buyer details are too long']);
