@@ -101,7 +101,7 @@ if (
     $currentUser !== null
     && in_array($currentUser['role'], ['user', 'manufacturer'], true)
 ) {
-    header('Location: /dashboard', true, 303);
+    header('Location: ' . ($returnTo !== '' ? $returnTo : '/dashboard'), true, 303);
     exit;
 }
 
