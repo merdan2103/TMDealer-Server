@@ -16,12 +16,11 @@ $activeProfileId=(int)($_SESSION['active_business_profile_id']??0);
 $profileStmt=$pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.id=:pid AND bp.user_id=:uid AND bp.status='approved' LIMIT 1");
 $profileStmt->execute(['pid'=>$activeProfileId,'uid'=>(int)$user['id']]); $activeProfile=$profileStmt->fetch(PDO::FETCH_ASSOC);
 if(!$activeProfile){$profileStmt=$pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.user_id=:uid AND bp.status='approved' AND bp.profile_type IN ('manufacturer','dealer') ORDER BY bp.is_default DESC,bp.id LIMIT 1");$profileStmt->execute(['uid'=>(int)$user['id']]);$activeProfile=$profileStmt->fetch(PDO::FETCH_ASSOC);if($activeProfile)$_SESSION['active_business_profile_id']=(int)$activeProfile['id'];}
-if(!$activeProfile||!in_array($activeProfile['profile_type'],['manufacturer','dealer'],true)||(int)$activeProfile['manufacturer_id']<1||$activeProfile['brand_status']!=='approved'){
-    unset($_SESSION['active_business_profile_id']);
-    header('Location: /account', true, 303);
-    exit;
-}
-$businessProfileId=(int)$activeProfile['id'];$manufacturerId=(int)$activeProfile['manufacturer_id'];$company=['company_name'=>$activeProfile['company_name'],'status'=>'approved'];
+$hasManufacturerAccess = (bool)($activeProfile && in_array($activeProfile['profile_type'],['manufacturer','dealer'],true) && (int)$activeProfile['manufacturer_id']>0 && $activeProfile['brand_status']==='approved');
+if (!$hasManufacturerAccess) { unset($_SESSION['active_business_profile_id']); $activeProfile=null; }
+$businessProfileId = $hasManufacturerAccess ? (int)$activeProfile['id'] : 0;
+$manufacturerId = $hasManufacturerAccess ? (int)$activeProfile['manufacturer_id'] : 0;
+$company = ['company_name'=>$hasManufacturerAccess ? (string)$activeProfile['company_name'] : '', 'status'=>$hasManufacturerAccess ? 'approved' : 'none'];
 
 // Manufacturers cannot access, generate, preview, or download QR codes.
 
@@ -92,8 +91,156 @@ function md_remove_product_image_file(string $relative): void {
     $full = '/var/www/tmdealer/public/'.$relative;
     if (is_file($full)) @unlink($full);
 }
-$message = '';
-$messageType = 'info';
+// Business profile applications and per-session profile selection.
+$businessNotice = '';
+$businessError = '';
+$businessPdo = tm_db();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['apply_business_profile','select_business_profile'], true)) {
+    if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
+        $businessError = 'Недействительный CSRF-токен. Обновите страницу.';
+    } else {
+        try {
+            if ($_POST['action'] === 'select_business_profile') {
+                $profileId = filter_var($_POST['profile_id'] ?? null, FILTER_VALIDATE_INT);
+                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND status='approved' LIMIT 1");
+                $st->execute(['id'=>$profileId,'uid'=>(int)$user['id']]);
+                if (!$profileId || !$st->fetchColumn()) throw new RuntimeException('Выбранный профиль не найден или не одобрен.');
+                $_SESSION['active_business_profile_id'] = (int)$profileId;
+                $businessNotice = 'Активный профиль изменён.';
+            } else {
+                $type = (string)($_POST['profile_type'] ?? '');
+                if (!in_array($type, ['manufacturer','dealer','retail_seller'], true)) throw new RuntimeException('Неверный тип профиля.');
+                $company = trim((string)($_POST['company_name'] ?? ''));
+                $reg = trim((string)($_POST['registration_number'] ?? ''));
+                $brandMode = (string)($_POST['brand_mode'] ?? 'existing');
+                $brandId = $type === 'dealer' && $brandMode === 'existing' ? (int)($_POST['manufacturer_id'] ?? 0) : 0;
+                $brandName = trim((string)($_POST['new_brand_name'] ?? ''));
+                $brandReg = trim((string)($_POST['new_brand_registration_number'] ?? ''));
+                if ($company === '' || mb_strlen($company)>200) throw new RuntimeException('Укажите корректное название компании или магазина.');
+                if ($type === 'manufacturer' && $reg === '') throw new RuntimeException('Для Manufacturer необходим регистрационный номер.');
+                if ($type === 'dealer') {
+                    if (!in_array($brandMode, ['existing','new'], true)) throw new RuntimeException('Выберите способ привязки бренда.');
+                    if ($brandMode === 'existing') {
+                        $st=$businessPdo->prepare("SELECT id FROM manufacturers WHERE id=:id AND status='approved'");
+                        $st->execute(['id'=>$brandId]);
+                        if (!$brandId || !$st->fetchColumn()) throw new RuntimeException('Выберите действующий одобренный бренд.');
+                    } else {
+                        if ($brandName === '' || mb_strlen($brandName)>200 || $brandReg === '' || mb_strlen($brandReg)>100) throw new RuntimeException('Для нового бренда укажите название и регистрационный номер.');
+                    }
+                }
+                $businessPdo->beginTransaction();
+                $lock=$businessPdo->prepare("SELECT id,manufacturer_id FROM users WHERE id=:uid FOR UPDATE");
+                $lock->execute(['uid'=>(int)$user['id']]);
+                $lockedAccount=$lock->fetch(PDO::FETCH_ASSOC);
+                if (!$lockedAccount) throw new RuntimeException('Пользователь не найден.');
+                if ($type === 'dealer' && !empty($lockedAccount['manufacturer_id'])) throw new RuntimeException('Аккаунт уже связан с брендом Manufacturer. Создание Dealer-профиля запрещено.');
+                if (in_array($type, ['manufacturer','dealer'], true)) {
+                    $opposite = $type === 'manufacturer' ? 'dealer' : 'manufacturer';
+                    $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:opposite AND status IN ('pending','approved','suspended') LIMIT 1");
+                    $st->execute(['uid'=>(int)$user['id'],'opposite'=>$opposite]);
+                    if ($st->fetchColumn()) throw new RuntimeException('Нельзя совмещать профили Manufacturer и Dealer. Сначала завершите или отклоните существующую заявку.');
+                    if ($type === 'manufacturer') {
+                        $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type='manufacturer' AND status IN ('pending','approved','suspended') LIMIT 1");
+                        $st->execute(['uid'=>(int)$user['id']]);
+                        if ($st->fetchColumn()) throw new RuntimeException('У аккаунта уже есть заявка или профиль Manufacturer. Повторная регистрация бренда запрещена.');
+                    }
+                }
+                $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=:brand AND status IN ('pending','approved','suspended') LIMIT 1");
+                $st->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId]);
+                if ($st->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
+                $profileReg = $type === 'manufacturer' ? $reg : '';
+                $ins=$businessPdo->prepare("INSERT INTO business_profiles (user_id,profile_type,manufacturer_id,company_name,registration_number,tax_number,country,address,contact_person,email,phone,status) VALUES (:uid,:type,:brand,:company,:reg,:tax,:country,:address,:contact,:email,:phone,'pending')");
+                $ins->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null,'company'=>$company,'reg'=>$profileReg ?: null,'tax'=>trim((string)($_POST['tax_number']??'')) ?: null,'country'=>trim((string)($_POST['country']??'Turkmenistan')) ?: 'Turkmenistan','address'=>trim((string)($_POST['address']??'')) ?: null,'contact'=>trim((string)($_POST['contact_person']??$user['full_name'])) ?: null,'email'=>trim((string)($_POST['company_email']??$user['email'])) ?: null,'phone'=>trim((string)($_POST['company_phone']??$user['phone'])) ?: null]);
+                $pid=(int)$businessPdo->lastInsertId();
+                $data=['company_name'=>$company,'registration_number'=>$profileReg,'tax_number'=>trim((string)($_POST['tax_number']??'')),'country'=>trim((string)($_POST['country']??'Turkmenistan')),'address'=>trim((string)($_POST['address']??'')),'contact_person'=>trim((string)($_POST['contact_person']??$user['full_name'])),'email'=>trim((string)($_POST['company_email']??$user['email'])),'phone'=>trim((string)($_POST['company_phone']??$user['phone']))];
+                if ($type === 'dealer' && $brandMode === 'new') {
+                    $data['brand_application'] = true;
+                    $data['brand_company_name'] = $brandName;
+                    $data['brand_registration_number'] = $brandReg;
+                    $data['brand_tax_number'] = trim((string)($_POST['new_brand_tax_number']??''));
+                    $data['brand_country'] = trim((string)($_POST['new_brand_country']??$_POST['country']??'Turkmenistan')) ?: 'Turkmenistan';
+                    $data['brand_address'] = trim((string)($_POST['new_brand_address']??''));
+                    $data['brand_contact_person'] = trim((string)($_POST['new_brand_contact_person']??$_POST['contact_person']??$user['full_name']));
+                    $data['brand_email'] = trim((string)($_POST['new_brand_email']??$_POST['company_email']??$user['email']));
+                    $data['brand_phone'] = trim((string)($_POST['new_brand_phone']??$_POST['company_phone']??$user['phone']));
+                }
+                $app=$businessPdo->prepare("INSERT INTO business_applications (profile_id,applicant_user_id,application_type,manufacturer_id,status,submitted_data) VALUES (:pid,:uid,:type,:brand,'pending',:data)");
+                $app->execute(['pid'=>$pid,'uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null,'data'=>json_encode($data,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
+                $businessPdo->commit();
+                $businessNotice='Заявка отправлена администратору. Права профиля появятся после одобрения.';
+            }
+        } catch (Throwable $e) {
+            if ($businessPdo->inTransaction()) $businessPdo->rollBack();
+            $businessError=$e instanceof RuntimeException ? $e->getMessage() : 'Не удалось обработать профиль. Проверьте, что SQL-миграция установлена.';
+            if (!($e instanceof RuntimeException)) error_log('TMDealer business profile account: '.$e->getMessage());
+        }
+    }
+}
+
+
+// Account settings actions are separate from the manufacturer application workflow.
+$accountMessage = '';
+$accountMessageType = 'info';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['update_profile','change_password','request_email_change','confirm_email_change'], true)) {
+    $action = (string)$_POST['action'];
+    if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
+        $accountMessage = 'csrf'; $accountMessageType = 'error';
+    } else {
+        try {
+            $pdo = tm_db();
+            if ($action === 'update_profile') {
+                $fullName = trim((string)($_POST['full_name'] ?? ''));
+                $phone = trim((string)($_POST['phone'] ?? ''));
+                if ($fullName === '' || mb_strlen($fullName) > 150 || mb_strlen($phone) > 40) throw new RuntimeException('invalid_profile');
+                $st = $pdo->prepare('UPDATE users SET full_name=:name, phone=:phone WHERE id=:id');
+                $st->execute(['name'=>$fullName,'phone'=>$phone !== '' ? $phone : null,'id'=>(int)$user['id']]);
+                $accountMessage='profile_saved'; $accountMessageType='success';
+            } elseif ($action === 'change_password') {
+                $current = (string)($_POST['current_password'] ?? '');
+                $new = (string)($_POST['new_password'] ?? '');
+                $confirm = (string)($_POST['confirm_password'] ?? '');
+                $st=$pdo->prepare('SELECT password_hash FROM users WHERE id=:id LIMIT 1'); $st->execute(['id'=>(int)$user['id']]); $hash=(string)$st->fetchColumn();
+                if (!password_verify($current,$hash)) throw new RuntimeException('wrong_password');
+                if (strlen($new)<12 || $new!==$confirm) throw new RuntimeException('password_policy');
+                $st=$pdo->prepare('UPDATE users SET password_hash=:hash WHERE id=:id'); $st->execute(['hash'=>password_hash($new,PASSWORD_DEFAULT),'id'=>(int)$user['id']]);
+                $accountMessage='password_saved'; $accountMessageType='success';
+            } elseif ($action === 'request_email_change') {
+                $newEmail = strtolower(trim((string)($_POST['new_email'] ?? '')));
+                if (!filter_var($newEmail,FILTER_VALIDATE_EMAIL) || strlen($newEmail)>254) throw new RuntimeException('invalid_email');
+                $st=$pdo->prepare('SELECT id FROM users WHERE email=:email AND id<>:id LIMIT 1'); $st->execute(['email'=>$newEmail,'id'=>(int)$user['id']]);
+                if ($st->fetchColumn()) throw new RuntimeException('email_exists');
+                $code=(string)random_int(100000,999999);
+                $pdo->prepare('DELETE FROM email_change_verifications WHERE user_id=:id')->execute(['id'=>(int)$user['id']]);
+                $st=$pdo->prepare('INSERT INTO email_change_verifications (user_id,new_email,code_hash,expires_at) VALUES (:id,:email,:hash,DATE_ADD(NOW(),INTERVAL 10 MINUTE))');
+                $st->execute(['id'=>(int)$user['id'],'email'=>$newEmail,'hash'=>password_hash($code,PASSWORD_DEFAULT)]);
+                tm_send_verification_email($newEmail,(string)$user['full_name'],$code);
+                $accountMessage='email_code_sent'; $accountMessageType='success';
+            } elseif ($action === 'confirm_email_change') {
+                $code=trim((string)($_POST['email_code'] ?? ''));
+                $st=$pdo->prepare('SELECT id,new_email,code_hash FROM email_change_verifications WHERE user_id=:id AND expires_at>NOW() ORDER BY id DESC LIMIT 1');
+                $st->execute(['id'=>(int)$user['id']]); $pending=$st->fetch(PDO::FETCH_ASSOC);
+                if (!$pending || !preg_match('/^\d{6}$/',$code) || !password_verify($code,(string)$pending['code_hash'])) throw new RuntimeException('invalid_email_code');
+                $pdo->beginTransaction();
+                $upd=$pdo->prepare('UPDATE users SET email=:email WHERE id=:id'); $upd->execute(['email'=>$pending['new_email'],'id'=>(int)$user['id']]);
+                $pdo->prepare('DELETE FROM email_change_verifications WHERE user_id=:id')->execute(['id'=>(int)$user['id']]);
+                $pdo->commit(); $accountMessage='email_saved'; $accountMessageType='success';
+            }
+            $user = tm_require_login();
+        } catch (Throwable $e) {
+            if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+            $known = ['invalid_profile','wrong_password','password_policy','invalid_email','email_exists','invalid_email_code'];
+            $accountMessage = in_array($e->getMessage(),$known,true) ? $e->getMessage() : 'settings_failed';
+            $accountMessageType='error';
+            if (!in_array($e->getMessage(),$known,true)) error_log('TMDealer account settings: '.$e->getMessage());
+        }
+    }
+}
+
+
+$message = ''; $messageType = 'info';
+$categories=[]; $editProduct=null; $editImages=[]; $products=[]; $codes=[]; $checks=0;
+if ($hasManufacturerAccess) {
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_product') {
     if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
         $message = 'csrf'; $messageType = 'error';
@@ -221,6 +368,8 @@ $cs = $pdo->prepare("SELECT pc.code_value,pc.code_type,pc.created_at,p.product_n
 $cs->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $codes = $cs->fetchAll();
 $ss = $pdo->prepare("SELECT COUNT(*) FROM scan_history sh INNER JOIN products p ON p.id=sh.product_id WHERE p.manufacturer_id=:mid AND sh.result='found'");
 $ss->execute(['mid'=>$manufacturerId]); $checks = (int)$ss->fetchColumn();
+
+}
 $csrf = tm_csrf_token();
 ?>
 <!doctype html><html lang="<?=md_h($lang)?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=md_h($tr['title'])?> - TMDealer</title>
@@ -235,25 +384,63 @@ $csrf = tm_csrf_token();
 button,.btn{border:0;border-radius:8px;padding:10px 15px;background:var(--blue);color:#fff;text-decoration:none;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px}.logout{background:transparent;color:#d92d20;padding:9px 5px}.btn.secondary{background:#eef2f7;color:#344054}
 main{max-width:1500px;margin-left:var(--side);padding:34px 38px 60px}h1{font-size:27px;letter-spacing:-.6px;margin:0 0 7px}.muted{color:var(--muted);font-size:14px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:24px 0 22px}.card,.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:21px;box-shadow:0 1px 2px rgba(16,24,40,.025)}.card{min-height:112px;color:#475467}.card strong{display:block;font-size:29px;margin-top:12px;color:var(--ink)}.card.company-card strong{font-size:18px}
-.panel{margin:18px 0;scroll-margin-top:22px}.panel h2{margin:0 0 17px;font-size:18px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.field{display:flex;flex-direction:column;gap:7px;color:#344054;font-weight:550}.field.full{grid-column:1/-1}
+.panel{margin:18px 0;scroll-margin-top:22px}section[id],main[id]{scroll-margin-top:22px}.profile-list{display:grid;gap:10px}.profile-row{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:14px;align-items:center}.profile-row small{display:block;color:var(--muted);margin-top:5px}.inline-form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.inline-form select{padding:10px;border:1px solid #d0d7e2;border-radius:8px}.section-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.section-grid form{display:grid;gap:10px}.section-grid input,.section-grid select,.section-grid textarea{width:100%;padding:11px 12px;border:1px solid #d0d7e2;border-radius:8px}.section-grid label{display:grid;gap:6px;font-weight:550;color:#344054}.section-grid h3{margin:4px 0}.section-grid .full{grid-column:1/-1}.section-grid details{border:1px solid var(--line);padding:14px;border-radius:9px}.section-grid details summary{cursor:pointer;font-weight:650}.panel h2{margin:0 0 17px;font-size:18px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.field{display:flex;flex-direction:column;gap:7px;color:#344054;font-weight:550}.field.full{grid-column:1/-1}
 .field input,.field textarea,.field select{width:100%;padding:11px 12px;border:1px solid #d0d7e2;border-radius:8px;background:#fff;color:var(--ink)}.field textarea{min-height:90px}
 .image-grid,.preview{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}.image-item{width:140px;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px}.image-item img,.preview img{width:120px;height:100px;object-fit:cover;border-radius:6px;display:block}.image-item span{display:block;margin-top:6px}.preview img{border:1px solid var(--line);padding:3px}
 .tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:14px 12px;border-bottom:1px solid #edf0f4;white-space:nowrap}th{color:#667085;font-size:12px;font-weight:650;background:#fafbfc}tbody tr:hover{background:#fafcff}
 .badge{padding:5px 10px;border-radius:20px;background:#fff7e6;color:#b54708;font-size:12px;font-weight:600}.btn.small{padding:7px 10px;font-size:12px}.message{padding:13px 15px;border-radius:8px;margin:15px 0;background:#eff4ff;color:#175cd3}.message.success{background:#ecfdf3;color:#027a48}.message.error{background:#fef3f2;color:#b42318}.note{font-size:12px;color:var(--muted);margin-top:12px}
 .add-panel details>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:700}.add-panel details>summary::-webkit-details-marker{display:none}.add-panel details>summary:after{content:'＋';font-size:22px;color:var(--blue)}.add-panel details[open]>summary:after{content:'−'}.add-panel details[open]>summary{margin-bottom:20px}
 @media(max-width:900px){:root{--side:210px}main{padding:28px 22px}.topbar{padding:0 22px}}
-@media(max-width:680px){.sidebar{position:static;width:auto;padding:12px 14px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:4px 6px 12px}.nav-caption,.sidebar-bottom{display:none}.nav{display:flex;overflow-x:auto;gap:4px}.nav a{white-space:nowrap;padding:9px 11px;font-size:12px}.topbar{margin-left:0;height:58px;padding:0 14px}main{margin-left:0;padding:23px 14px 40px}.cards{grid-template-columns:1fr}.card{min-height:90px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+@media(max-width:680px){.sidebar{position:static;width:auto;padding:12px 14px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:4px 6px 12px}.nav-caption,.sidebar-bottom{display:none}.nav{display:flex;overflow-x:auto;gap:4px}.nav a{white-space:nowrap;padding:9px 11px;font-size:12px}.topbar{margin-left:0;height:58px;padding:0 14px}main{margin-left:0;padding:23px 14px 40px}.cards{grid-template-columns:1fr}.card{min-height:90px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.section-grid{grid-template-columns:1fr}.profile-row{align-items:flex-start;flex-direction:column}}
 </style></head><body>
-<aside class="sidebar"><a class="brand" href="/"><span class="brand-mark">T</span>TMDealer</a><div class="nav-caption">Workspace</div><nav class="nav"><a class="active" href="#overview"><span class="nav-icon">▦</span>Dashboard</a><a href="#products"><span class="nav-icon">▣</span>My Products</a><a href="#add-product"><span class="nav-icon">＋</span>Add Product</a><a href="#codes"><span class="nav-icon">▤</span>Product Codes</a><a href="/account"><span class="nav-icon">⚙</span>Account Settings</a></nav><div class="sidebar-bottom">TMDealer<br>Product authenticity platform</div></aside><header class="topbar"><div class="actions"><select class="lang" aria-label="<?=md_h($tr['language'])?>" onchange="location.href='/dashboard?lang='+this.value"><option value="en" <?=$lang==='en'?'selected':''?>>English</option><option value="ru" <?=$lang==='ru'?'selected':''?>>Русский</option><option value="tk" <?=$lang==='tk'?'selected':''?>>Türkmençe</option></select><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><button class="logout" type="submit"><?=md_h($tr['logout'])?></button></form></div></header>
+<aside class="sidebar"><a class="brand" href="/"><span class="brand-mark">T</span>TMDealer</a><div class="nav-caption">Workspace</div><nav class="nav"><a class="active" href="#overview"><span class="nav-icon">▦</span>Dashboard</a><?php if($hasManufacturerAccess):?><a href="#products"><span class="nav-icon">▣</span>My Products</a><a href="#add-product"><span class="nav-icon">＋</span>Add Product</a><a href="#codes"><span class="nav-icon">▤</span>Product Codes</a><?php endif;?><a href="#business-profiles"><span class="nav-icon">▧</span>Business Profiles</a><a href="#account-settings"><span class="nav-icon">⚙</span>Account Settings</a></nav><div class="sidebar-bottom">TMDealer<br>Product authenticity platform</div></aside><header class="topbar"><div class="actions"><select class="lang" aria-label="<?=md_h($tr['language'])?>" onchange="location.href='/dashboard?lang='+this.value"><option value="en" <?=$lang==='en'?'selected':''?>>English</option><option value="ru" <?=$lang==='ru'?'selected':''?>>Русский</option><option value="tk" <?=$lang==='tk'?'selected':''?>>Türkmençe</option></select><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><button class="logout" type="submit"><?=md_h($tr['logout'])?></button></form></div></header>
 <main id="overview"><h1><?=md_h($tr['welcome'])?>, <?=md_h($user['full_name'])?>!</h1><p class="muted"><?=md_h($company['company_name'])?> — <?=md_h($tr['subtitle'])?></p>
-<div class="cards"><div class="card"><?=md_h($tr['total'])?><strong><?=count($products)?></strong></div><div class="card"><?=md_h($tr['checks'])?><strong><?=$checks?></strong></div><div class="card"><?=md_h($tr['company'])?><strong style="font-size:18px"><?=md_h($company['company_name'])?></strong></div></div>
+<?php if($hasManufacturerAccess):?><div class="cards"><div class="card"><?=md_h($tr['total'])?><strong><?=count($products)?></strong></div><div class="card"><?=md_h($tr['checks'])?><strong><?=$checks?></strong></div><div class="card"><?=md_h($tr['company'])?><strong style="font-size:18px"><?=md_h($company['company_name'])?></strong></div></div><?php else:?><div class="panel"><h2>Welcome to TMDealer</h2><p class="muted">Your business profile is not yet approved. You can manage your account and submit or track business profile applications below.</p></div><?php endif;?>
 <?php if($message!==''):?><div class="message <?=md_h($messageType)?>"><?=md_h($tr[$message]??$tr['error'])?></div><?php endif;?>
 <?php if($editProduct):?><section class="panel"><h2><?=md_h($tr['edit_title'])?> #<?=(int)$editProduct['id']?></h2><form method="post" enctype="multipart/form-data" action="/dashboard"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="edit_product"><input type="hidden" name="product_id" value="<?=(int)$editProduct['id']?>"><div class="formgrid"><label class="field"><span><?=md_h($tr['name'])?> *</span><input name="product_name" maxlength="255" required value="<?=md_h($editProduct['product_name'])?>"></label><label class="field"><span><?=md_h($tr['model'])?></span><input name="model" maxlength="150" value="<?=md_h($editProduct['model'])?>"></label><label class="field"><span><?=md_h($tr['category'])?> *</span><select name="category_id" required><?php foreach($categories as $cat):?><option value="<?=(int)$cat['id']?>" <?=((int)$cat['id']===(int)$editProduct['category_id'])?'selected':''?>><?=md_h($cat['category_name'])?></option><?php endforeach;?></select></label><label class="field"><span><?=md_h($tr['origin'])?></span><input name="country_of_origin" maxlength="100" value="<?=md_h($editProduct['country_of_origin'])?>"></label><label class="field full"><span><?=md_h($tr['description'])?></span><textarea name="description"><?=md_h($editProduct['description'])?></textarea></label><div class="field full"><span><?=md_h($tr['images'])?></span><div class="image-grid"><?php foreach($editImages as $im):?><label class="image-item"><img src="/<?=md_h($im['image_path'])?>" alt=""><span><input type="radio" name="primary_image_id" value="<?=(int)$im['id']?>" <?=$im['is_primary']?'checked':''?>> <?=md_h($tr['primary'])?></span><span><input type="checkbox" name="delete_image_ids[]" value="<?=(int)$im['id']?>"> <?=md_h($tr['delete_image'])?></span></label><?php endforeach;?></div><input type="file" name="product_images[]" accept="image/jpeg,image/png,image/webp" multiple><small class="note"><?=md_h($tr['images_help'])?></small><div class="preview" data-preview></div></div></div><button type="submit" style="margin-top:15px"><?=md_h($tr['update'])?></button> <a class="btn secondary" href="/dashboard">×</a></form></section><?php endif;?>
-<section class="panel add-panel" id="add-product"><details><summary><?=md_h($tr['add'])?></summary><form method="post" enctype="multipart/form-data" action="/dashboard"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="add_product"><div class="formgrid"><label class="field"><span><?=md_h($tr['name'])?> *</span><input name="product_name" maxlength="255" required></label><label class="field"><span><?=md_h($tr['model'])?></span><input name="model" maxlength="150"></label><label class="field"><span><?=md_h($tr['category'])?> *</span><select name="category_id" required><option value="">—</option><?php foreach($categories as $cat):?><option value="<?= (int)$cat['id']?>"><?=md_h($cat['category_name'])?></option><?php endforeach;?></select></label><label class="field"><span><?=md_h($tr['origin'])?></span><input name="country_of_origin" maxlength="100" value="Turkmenistan"></label><label class="field"><span><?=md_h($tr['barcode'])?></span><input name="barcode" maxlength="255"></label><label class="field"><span><?=md_h($tr['batch_qty'])?> *</span><input type="number" name="initial_batch_quantity" min="1" max="1000000" step="1" required></label><label class="field full"><span><?=md_h($tr['description'])?></span><textarea name="description"></textarea></label><div class="field full"><span><?=md_h($tr['images'])?></span><input type="file" name="product_images[]" accept="image/jpeg,image/png,image/webp" multiple><small class="note"><?=md_h($tr['images_help'])?></small><div class="preview" data-preview></div></div></div><button type="submit" style="margin-top:15px"><?=md_h($tr['save'])?></button><p class="note"><?=md_h($tr['review_note'])?></p></form></details></section>
+<?php if($hasManufacturerAccess):?><section class="panel add-panel" id="add-product"><details><summary><?=md_h($tr['add'])?></summary><form method="post" enctype="multipart/form-data" action="/dashboard"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="add_product"><div class="formgrid"><label class="field"><span><?=md_h($tr['name'])?> *</span><input name="product_name" maxlength="255" required></label><label class="field"><span><?=md_h($tr['model'])?></span><input name="model" maxlength="150"></label><label class="field"><span><?=md_h($tr['category'])?> *</span><select name="category_id" required><option value="">—</option><?php foreach($categories as $cat):?><option value="<?= (int)$cat['id']?>"><?=md_h($cat['category_name'])?></option><?php endforeach;?></select></label><label class="field"><span><?=md_h($tr['origin'])?></span><input name="country_of_origin" maxlength="100" value="Turkmenistan"></label><label class="field"><span><?=md_h($tr['barcode'])?></span><input name="barcode" maxlength="255"></label><label class="field"><span><?=md_h($tr['batch_qty'])?> *</span><input type="number" name="initial_batch_quantity" min="1" max="1000000" step="1" required></label><label class="field full"><span><?=md_h($tr['description'])?></span><textarea name="description"></textarea></label><div class="field full"><span><?=md_h($tr['images'])?></span><input type="file" name="product_images[]" accept="image/jpeg,image/png,image/webp" multiple><small class="note"><?=md_h($tr['images_help'])?></small><div class="preview" data-preview></div></div></div><button type="submit" style="margin-top:15px"><?=md_h($tr['save'])?></button><p class="note"><?=md_h($tr['review_note'])?></p></form></details></section>
 <section class="panel" id="products"><h2><?=md_h($tr['products'])?></h2><div class="tablewrap"><table><thead><tr><th>ID</th><th><?=md_h($tr['product'])?></th><th><?=md_h($tr['model'])?></th><th><?=md_h($tr['batch_qty'])?></th><th><?=md_h($tr['status'])?></th><th><?=md_h($tr['created'])?></th><th><?=md_h($tr['edit'])?></th></tr></thead><tbody><?php if(!$products):?><tr><td colspan="7"><?=md_h($tr['no_products'])?></td></tr><?php else:foreach($products as $p):?><tr><td><?=(int)$p['id']?></td><td><?=md_h($p['product_name'])?></td><td><?=md_h($p['model'])?></td><td><?=(int)$p['label_quantity']?> (QR: <?=(int)$p['qr_count']?>)</td><td><span class="badge"><?=md_h($tr[$p['status']]??$p['status'])?></span></td><td><?=md_h($p['created_at'])?></td><td><?php if(in_array($p['status'],['draft','pending','rejected'],true)):?><a class="btn small" href="/dashboard?edit=<?=(int)$p['id']?>"><?=md_h($tr['edit'])?></a><?php endif;?>
 <?php if($p['status']==='published'):?><form method="post" style="display:flex;gap:5px;align-items:center;margin-top:7px"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="add_production_batch"><input type="hidden" name="product_id" value="<?=(int)$p['id']?>"><input type="number" name="production_quantity" min="1" max="1000000" placeholder="New batch qty" required style="width:110px;padding:7px;border:1px solid #d0d5dd;border-radius:6px"><button class="btn small" type="submit">Request batch</button></form><?php endif;?> </td></tr><?php endforeach;endif;?></tbody></table></div></section>
 <section class="panel" id="codes"><h2>Product codes</h2><p class="note">QR labels are generated and printed only by TMDealer. Manufacturers cannot download or reproduce QR codes. This list shows only non-QR codes such as barcodes.</p><div class="tablewrap"><table><thead><tr><th><?=md_h($tr['product'])?></th><th><?=md_h($tr['type'])?></th><th><?=md_h($tr['code'])?></th><th><?=md_h($tr['created'])?></th></tr></thead><tbody><?php if(!$codes):?><tr><td colspan="4"><?=md_h($tr['no_codes'])?></td></tr><?php else:foreach($codes as $c):?><tr><td><?=md_h($c['product_name'])?></td><td><?=md_h($c['code_type'])?></td><td><?=md_h($c['code_value'])?></td><td><?=md_h($c['created_at'])?></td></tr><?php endforeach;endif;?></tbody></table></div></section>
-<div class="actions"><a class="btn" href="/account"><?=md_h($tr['settings'])?></a><a class="btn" href="/"><?=md_h($tr['home'])?></a></div></main><script>
+<?php endif;?>
+<section class="panel" id="business-profiles">
+<h2>Business Profiles</h2>
+<?php if($businessNotice!==''):?><div class="message success"><?=md_h($businessNotice)?></div><?php endif;?>
+<?php if($businessError!==''):?><div class="message error"><?=md_h($businessError)?></div><?php endif;?>
+<?php
+$bpq=$businessPdo->prepare("SELECT bp.*,m.company_name AS brand_name FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.user_id=:uid ORDER BY bp.is_default DESC,bp.id DESC");
+$bpq->execute(['uid'=>(int)$user['id']]); $myBusinessProfiles=$bpq->fetchAll(PDO::FETCH_ASSOC);
+$brands=$businessPdo->query("SELECT id,company_name FROM manufacturers WHERE status='approved' ORDER BY company_name")->fetchAll(PDO::FETCH_ASSOC);
+$activeBusinessId=(int)($_SESSION['active_business_profile_id']??0);
+?>
+<?php if($myBusinessProfiles):?>
+<div class="profile-list">
+<?php foreach($myBusinessProfiles as $bp):?>
+<div class="profile-row"><div><strong><?=md_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=md_h($bp['company_name'])?></strong><small>Status: <?=md_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Brand: '.md_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · '.md_h($bp['rejection_reason']):''?></small></div>
+<?php if($bp['status']==='approved'):?><form method="post" class="inline-form"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="select_business_profile"><input type="hidden" name="profile_id" value="<?=(int)$bp['id']?>"><?php if($activeBusinessId===(int)$bp['id']):?><span class="badge">Active</span><?php else:?><button class="btn small" type="submit">Switch profile</button><?php endif;?></form><?php endif;?></div>
+<?php endforeach;?></div>
+<?php else:?><p class="muted">No business profiles yet.</p><?php endif;?>
+<details style="margin-top:18px"><summary style="cursor:pointer;font-weight:650">Apply for a new business profile</summary>
+<form method="post" class="section-grid" style="margin-top:16px">
+<input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="apply_business_profile">
+<label>Profile type<select name="profile_type" id="business-profile-type" required><option value="manufacturer">Manufacturer — brand owner</option><option value="dealer">Dealer — brand dealer</option><option value="retail_seller">Retail Seller — retail store</option></select></label>
+<label>Company / store name<input name="company_name" maxlength="200" required></label>
+<div id="dealer-brand-field" class="full" hidden><label>Brand application mode<select name="brand_mode" id="dealer-brand-mode"><option value="existing">Select existing brand</option><option value="new">Apply for a new brand</option></select></label>
+<div id="existing-brand-fields"><label>Existing brand<select name="manufacturer_id"><option value="">Select brand</option><?php foreach($brands as $brand):?><option value="<?=(int)$brand['id']?>"><?=md_h($brand['company_name'])?></option><?php endforeach;?></select></label></div>
+<div id="new-brand-fields" hidden><div class="section-grid"><label>New brand name<input name="new_brand_name" maxlength="200"></label><label>Brand registration number<input name="new_brand_registration_number" maxlength="100"></label><label>Brand tax number<input name="new_brand_tax_number" maxlength="50"></label><label>Brand country<input name="new_brand_country" value="Turkmenistan" maxlength="100"></label><label>Brand address<input name="new_brand_address" maxlength="255"></label><label>Brand contact person<input name="new_brand_contact_person" maxlength="150"></label><label>Brand email<input type="email" name="new_brand_email"></label><label>Brand phone<input name="new_brand_phone" maxlength="30"></label></div></div></div>
+<div id="manufacturer-fields"><label>Registration number<input name="registration_number" maxlength="100"></label><label>Tax number<input name="tax_number" maxlength="50"></label></div>
+<label>Country<input name="country" value="Turkmenistan" maxlength="100"></label><label>Company address<input name="address" maxlength="255"></label><label>Contact person<input name="contact_person" value="<?=md_h($user['full_name'])?>" maxlength="150"></label><label>Company email<input type="email" name="company_email" value="<?=md_h($user['email'])?>"></label><label>Company phone<input name="company_phone" value="<?=md_h($user['phone'])?>" maxlength="30"></label>
+<div class="full"><button type="submit">Submit application</button></div>
+</form></details></section>
+<section class="panel" id="account-settings"><h2>Account Settings</h2>
+<?php if($accountMessage!==''):?><div class="message <?=md_h($accountMessageType)?>"><?=md_h($accountMessage==='csrf'?'Security token invalid. Refresh the page.':($accountMessage==='profile_saved'?'Profile updated.':($accountMessage==='password_saved'?'Password changed successfully.':($accountMessage==='email_code_sent'?'Verification code sent to the new email address.':($accountMessage==='email_saved'?'Email address updated.':($accountMessage==='invalid_profile'?'Enter a valid name and phone number.':($accountMessage==='wrong_password'?'Current password is incorrect.':($accountMessage==='password_policy'?'Password must be at least 12 characters and match confirmation.':($accountMessage==='invalid_email'?'Enter a valid email address.':($accountMessage==='email_exists'?'This email is already in use.':($accountMessage==='invalid_email_code'?'Verification code is invalid or expired.':'Could not update settings.')))))))))?></div><?php endif;?>
+<div class="section-grid">
+<form method="post"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="update_profile"><label>Full name<input name="full_name" maxlength="150" required value="<?=md_h($user['full_name'])?>"></label><label>Phone<input name="phone" type="tel" maxlength="40" value="<?=md_h($user['phone'])?>"></label><button type="submit">Save profile</button></form>
+<form method="post"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="change_password"><h3>Change password</h3><label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label><label>New password (min. 12 characters)<input type="password" name="new_password" minlength="12" autocomplete="new-password" required></label><label>Confirm new password<input type="password" name="confirm_password" minlength="12" autocomplete="new-password" required></label><button type="submit">Change password</button></form>
+<form method="post"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="request_email_change"><h3>Change email</h3><label>New email address<input type="email" name="new_email" required autocomplete="email"></label><button type="submit">Send verification code</button></form>
+<form method="post"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="confirm_email_change"><label>Email verification code<input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="submit">Confirm email change</button></form>
+</div></section>
+<div class="actions"><a class="btn" href="/"><?=md_h($tr['home'])?></a></div></main><script>
 document.querySelectorAll('input[type="file"][name="product_images[]"]').forEach(function(input){
  input.addEventListener('change',function(){
   const box=input.parentElement.querySelector('[data-preview]'); if(!box)return; box.innerHTML='';
@@ -263,4 +450,7 @@ document.querySelectorAll('input[type="file"][name="product_images[]"]').forEach
   });
  });
 });
+</script><script>
+(function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const sel=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;sel.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
+(function(){const links=[...document.querySelectorAll('.nav a[href^="#"]')];links.forEach(a=>a.addEventListener('click',e=>{const target=document.querySelector(a.getAttribute('href'));if(target){e.preventDefault();target.scrollIntoView({behavior:'smooth',block:'start'});history.replaceState(null,'',a.getAttribute('href'));links.forEach(x=>x.classList.toggle('active',x===a));}}));const sections=links.map(a=>({a,el:document.querySelector(a.getAttribute('href'))})).filter(x=>x.el);if('IntersectionObserver'in window){const io=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+entry.target.id));}})},{rootMargin:'-15% 0px -70% 0px'});sections.forEach(x=>io.observe(x.el));}})();
 </script></body></html>
