@@ -145,13 +145,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                         if ($st->fetchColumn()) throw new RuntimeException('У аккаунта уже есть заявка или профиль Manufacturer. Повторная регистрация бренда запрещена.');
                     }
                 }
-                $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=:brand AND status IN ('pending','approved','suspended') LIMIT 1");
-                $st->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId]);
-                if ($st->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
                 $profileReg = $type === 'manufacturer' ? $reg : '';
-                $ins=$businessPdo->prepare("INSERT INTO business_profiles (user_id,profile_type,manufacturer_id,company_name,registration_number,tax_number,country,address,contact_person,email,phone,status) VALUES (:uid,:type,:brand,:company,:reg,:tax,:country,:address,:contact,:email,:phone,'pending')");
-                $ins->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null,'company'=>$company,'reg'=>$profileReg ?: null,'tax'=>trim((string)($_POST['tax_number']??'')) ?: null,'country'=>trim((string)($_POST['country']??'Turkmenistan')) ?: 'Turkmenistan','address'=>trim((string)($_POST['address']??'')) ?: null,'contact'=>trim((string)($_POST['contact_person']??$user['full_name'])) ?: null,'email'=>trim((string)($_POST['company_email']??$user['email'])) ?: null,'phone'=>trim((string)($_POST['company_phone']??$user['phone'])) ?: null]);
-                $pid=(int)$businessPdo->lastInsertId();
+                $profileData = [
+                    'uid'=>(int)$user['id'],
+                    'type'=>$type,
+                    'brand'=>$brandId ?: null,
+                    'company'=>$company,
+                    'reg'=>$profileReg ?: null,
+                    'tax'=>trim((string)($_POST['tax_number']??'')) ?: null,
+                    'country'=>trim((string)($_POST['country']??'Turkmenistan')) ?: 'Turkmenistan',
+                    'address'=>trim((string)($_POST['address']??'')) ?: null,
+                    'contact'=>trim((string)($_POST['contact_person']??$user['full_name'])) ?: null,
+                    'email'=>trim((string)($_POST['company_email']??$user['email'])) ?: null,
+                    'phone'=>trim((string)($_POST['company_phone']??$user['phone'])) ?: null
+                ];
+                $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=COALESCE(:brand,0) AND status IN ('pending','approved','suspended') LIMIT 1 FOR UPDATE");
+                $st->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null]);
+                if ($st->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
+
+                // Reuse a rejected profile so the generated unique key remains valid; keep prior applications as history.
+                $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=COALESCE(:brand,0) AND status='rejected' ORDER BY id DESC LIMIT 1 FOR UPDATE");
+                $st->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null]);
+                $rejectedProfileId=(int)($st->fetchColumn() ?: 0);
+                if ($rejectedProfileId > 0) {
+                    $upd=$businessPdo->prepare("UPDATE business_profiles SET manufacturer_id=:brand,company_name=:company,registration_number=:reg,tax_number=:tax,country=:country,address=:address,contact_person=:contact,email=:email,phone=:phone,status='pending',rejection_reason=NULL,reviewed_by=NULL,reviewed_at=NULL WHERE id=:pid AND user_id=:uid AND status='rejected'");
+                    $upd->execute($profileData + ['pid'=>$rejectedProfileId]);
+                    if ($upd->rowCount() !== 1) throw new RuntimeException('Не удалось повторно открыть отклонённый профиль.');
+                    $pid=$rejectedProfileId;
+                } else {
+                    $ins=$businessPdo->prepare("INSERT INTO business_profiles (user_id,profile_type,manufacturer_id,company_name,registration_number,tax_number,country,address,contact_person,email,phone,status) VALUES (:uid,:type,:brand,:company,:reg,:tax,:country,:address,:contact,:email,:phone,'pending')");
+                    $ins->execute($profileData);
+                    $pid=(int)$businessPdo->lastInsertId();
+                }
                 $data=['company_name'=>$company,'registration_number'=>$profileReg,'tax_number'=>trim((string)($_POST['tax_number']??'')),'country'=>trim((string)($_POST['country']??'Turkmenistan')),'address'=>trim((string)($_POST['address']??'')),'contact_person'=>trim((string)($_POST['contact_person']??$user['full_name'])),'email'=>trim((string)($_POST['company_email']??$user['email'])),'phone'=>trim((string)($_POST['company_phone']??$user['phone']))];
                 if ($type === 'dealer' && $brandMode === 'new') {
                     $data['brand_application'] = true;
