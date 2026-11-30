@@ -37,7 +37,6 @@ try {
     $qr = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$qr) { $db->rollBack(); api_json_response(404,['success'=>false,'message'=>'QR code not found']); }
     if (strtoupper((string)$qr['code_type']) !== 'QR') { $db->rollBack(); api_json_response(400,['success'=>false,'message'=>'Only QR codes can be purchased']); }
-    if ($qr['sold_at'] !== null) { $db->rollBack(); api_json_response(409,['success'=>false,'already_sold'=>true,'message'=>'This product has already been sold']); }
 
     $stmt = $db->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
     $stmt->execute(['pid'=>$qr['product_id']]);
@@ -46,9 +45,6 @@ try {
     $stmt = $db->prepare("INSERT INTO product_purchases(user_id,product_code_id,product_id,purchased_at) VALUES(:uid,:code,:product,NOW())");
     $stmt->execute(['uid'=>$user['id'],'code'=>$qr['id'],'product'=>$qr['product_id']]);
 
-    $stmt = $db->prepare("UPDATE product_codes SET sold_at=NOW(),sold_by=NULL,sold_by_profile_id=NULL WHERE id=:id AND sold_at IS NULL");
-    $stmt->execute(['id'=>$qr['id']]);
-    if ($stmt->rowCount() !== 1) { $db->rollBack(); api_json_response(409,['success'=>false,'already_sold'=>true,'message'=>'This product has already been sold']); }
 
     $db->commit();
     api_json_response(200,['success'=>true,'message'=>'Purchase confirmed and linked to your account']);
