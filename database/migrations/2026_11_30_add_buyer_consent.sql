@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS product_purchases (
     UNIQUE KEY uq_product_purchases_code (product_code_id),
     KEY idx_product_purchases_user_date (user_id, purchased_at),
     KEY idx_product_purchases_product (product_id),
-    CONSTRAINT fk_product_purchases_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_product_purchases_code FOREIGN KEY (product_code_id) REFERENCES product_codes(id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_product_purchases_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
