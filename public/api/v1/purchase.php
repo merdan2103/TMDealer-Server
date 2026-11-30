@@ -13,6 +13,12 @@ try {
     if (($user['role'] ?? '') !== 'user') {
         api_json_response(403, ['success'=>false,'message'=>'Only ordinary customer accounts can confirm their own purchase']);
     }
+    $activeProfile = $db = tm_db();
+    $profileCheck = $db->prepare('SELECT profile_id FROM api_token_profiles WHERE token_id=:tid LIMIT 1');
+    $profileCheck->execute(['tid'=>$user['token_id']]);
+    if ($profileCheck->fetchColumn()) {
+        api_json_response(403, ['success'=>false,'message'=>'Switch to your ordinary customer account before confirming a personal purchase']);
+    }
 
     $input = json_decode(file_get_contents('php://input') ?: '{}', true);
     if (!is_array($input) || !is_string($input['code'] ?? null)) {
