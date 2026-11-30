@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
         try {
             if ($_POST['action'] === 'select_business_profile') {
                 $profileId = filter_var($_POST['profile_id'] ?? null, FILTER_VALIDATE_INT);
-                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND status='approved' LIMIT 1");
+                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND profile_type='dealer' AND status='approved' LIMIT 1");
                 $st->execute(['id'=>$profileId,'uid'=>(int)$user['id']]);
                 if (!$profileId || !$st->fetchColumn()) throw new RuntimeException('Выбранный профиль не найден или не одобрен.');
                 $_SESSION['active_business_profile_id'] = (int)$profileId;
@@ -145,15 +145,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                 if ($st->fetchColumn()) throw new RuntimeException('email_exists');
                 $code=(string)random_int(100000,999999);
                 $pdo->prepare('DELETE FROM email_change_verifications WHERE user_id=:id')->execute(['id'=>(int)$user['id']]);
-                $st=$pdo->prepare('INSERT INTO email_change_verifications (user_id,new_email,code_hash,expires_at) VALUES (:id,:email,:hash,DATE_ADD(NOW(),INTERVAL 10 MINUTE))');
+                $st=$pdo->prepare('INSERT INTO email_change_verifications (user_id,new_email,code_hash,expires_at) VALUES (:id,:email,:hash,DATE_ADD(NOW(),INTERVAL 5 MINUTE))');
                 $st->execute(['id'=>(int)$user['id'],'email'=>$newEmail,'hash'=>password_hash($code,PASSWORD_DEFAULT)]);
                 tm_send_verification_email($newEmail,(string)$user['full_name'],$code);
                 $accountMessage='email_code_sent'; $accountMessageType='success';
             } elseif ($action === 'confirm_email_change') {
                 $code=trim((string)($_POST['email_code'] ?? ''));
-                $st=$pdo->prepare('SELECT id,new_email,code_hash FROM email_change_verifications WHERE user_id=:id AND expires_at>NOW() ORDER BY id DESC LIMIT 1');
+                $st=$pdo->prepare('SELECT id,new_email,code_hash,attempt_count FROM email_change_verifications WHERE user_id=:id AND expires_at>NOW() AND attempt_count<5 ORDER BY id DESC LIMIT 1');
                 $st->execute(['id'=>(int)$user['id']]); $pending=$st->fetch(PDO::FETCH_ASSOC);
-                if (!$pending || !preg_match('/^\d{6}$/',$code) || !password_verify($code,(string)$pending['code_hash'])) throw new RuntimeException('invalid_email_code');
+                if (!$pending) throw new RuntimeException('invalid_email_code');
+                if (!preg_match('/^\d{6}$/',$code) || !password_verify($code,(string)$pending['code_hash'])) {
+                    $pdo->prepare('UPDATE email_change_verifications SET attempt_count=attempt_count+1 WHERE id=:id AND attempt_count<5')->execute(['id'=>(int)$pending['id']]);
+                    $attempts=$pdo->prepare('SELECT attempt_count FROM email_change_verifications WHERE id=:id');
+                    $attempts->execute(['id'=>(int)$pending['id']]);
+                    if ((int)$attempts->fetchColumn() >= 5) {
+                        $pdo->prepare('DELETE FROM email_change_verifications WHERE id=:id')->execute(['id'=>(int)$pending['id']]);
+                    }
+                    throw new RuntimeException('invalid_email_code');
+                }
                 $pdo->beginTransaction();
                 $upd=$pdo->prepare('UPDATE users SET email=:email WHERE id=:id'); $upd->execute(['email'=>$pending['new_email'],'id'=>(int)$user['id']]);
                 $pdo->prepare('DELETE FROM email_change_verifications WHERE user_id=:id')->execute(['id'=>(int)$user['id']]);
@@ -613,15 +622,18 @@ function account_value(mixed $value, string $fallback): string
         $bpq->execute(['uid'=>(int)$user['id']]); $myBusinessProfiles=$bpq->fetchAll(PDO::FETCH_ASSOC);
         $brands=$businessPdo->query("SELECT id,company_name FROM manufacturers WHERE status='approved' ORDER BY company_name")->fetchAll(PDO::FETCH_ASSOC);
         $activeBusinessId=(int)($_SESSION['active_business_profile_id']??0);
+        $switchableProfiles=array_values(array_filter($myBusinessProfiles,static fn(array $bp):bool=>$bp['profile_type']==='dealer'&&$bp['status']==='approved'));
       ?>
       <?php if ($myBusinessProfiles): ?>
+      <?php if ($switchableProfiles): ?>
       <form method="post" action="/account" class="application-form">
         <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="select_business_profile">
         <label>Активный профиль</label><select name="profile_id" required>
-        <?php foreach($myBusinessProfiles as $bp): if($bp['status']!=='approved') continue; ?>
+        <?php foreach($switchableProfiles as $bp): ?>
           <option value="<?=(int)$bp['id']?>" <?=($activeBusinessId===(int)$bp['id']?'selected':'')?>><?=account_h(strtoupper(str_replace('_',' ',$bp['profile_type'])).' — '.$bp['company_name'].($bp['brand_name']?' / '.$bp['brand_name']:''))?></option>
         <?php endforeach; ?></select><button class="button" type="submit">Переключить профиль</button>
       </form>
+      <?php endif; ?>
       <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
       <?php endif; ?>
       <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
