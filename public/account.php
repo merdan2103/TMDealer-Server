@@ -622,15 +622,18 @@ function account_value(mixed $value, string $fallback): string
         $bpq->execute(['uid'=>(int)$user['id']]); $myBusinessProfiles=$bpq->fetchAll(PDO::FETCH_ASSOC);
         $brands=$businessPdo->query("SELECT id,company_name FROM manufacturers WHERE status='approved' ORDER BY company_name")->fetchAll(PDO::FETCH_ASSOC);
         $activeBusinessId=(int)($_SESSION['active_business_profile_id']??0);
+        $switchableProfiles=array_values(array_filter($myBusinessProfiles,static fn(array $bp):bool=>$bp['profile_type']==='dealer'&&$bp['status']==='approved'));
       ?>
       <?php if ($myBusinessProfiles): ?>
+      <?php if ($switchableProfiles): ?>
       <form method="post" action="/account" class="application-form">
         <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="select_business_profile">
         <label>Активный профиль</label><select name="profile_id" required>
-        <?php foreach($myBusinessProfiles as $bp): if($bp['status']!=='approved') continue; ?>
+        <?php foreach($switchableProfiles as $bp): ?>
           <option value="<?=(int)$bp['id']?>" <?=($activeBusinessId===(int)$bp['id']?'selected':'')?>><?=account_h(strtoupper(str_replace('_',' ',$bp['profile_type'])).' — '.$bp['company_name'].($bp['brand_name']?' / '.$bp['brand_name']:''))?></option>
         <?php endforeach; ?></select><button class="button" type="submit">Переключить профиль</button>
       </form>
+      <?php endif; ?>
       <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
       <?php endif; ?>
       <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
