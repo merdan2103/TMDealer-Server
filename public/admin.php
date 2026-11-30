@@ -864,7 +864,7 @@ $where = [];
 $params = [];
 
 if ($search !== '') {
-    $where[] = "(full_name LIKE :q1 OR username LIKE :q2 OR email LIKE :q3 OR phone LIKE :q4)";
+    $where[] = "(u.full_name LIKE :q1 OR u.username LIKE :q2 OR u.email LIKE :q3 OR u.phone LIKE :q4)";
     $params['q1'] = '%' . $search . '%';
     $params['q2'] = '%' . $search . '%';
     $params['q3'] = '%' . $search . '%';
@@ -872,17 +872,35 @@ if ($search !== '') {
 }
 
 if (in_array($statusFilter, ['pending', 'active', 'blocked'], true)) {
-    $where[] = "status=:status";
+    $where[] = "u.status=:status";
     $params['status'] = $statusFilter;
 }
 
-if (in_array($roleFilter, ['admin', 'manufacturer', 'user'], true)) {
-    $where[] = "role=:role";
-    $params['role'] = $roleFilter;
+if ($roleFilter === 'admin') {
+    $where[] = "u.role='admin'";
+} elseif ($roleFilter === 'manufacturer') {
+    $where[] = "(u.role='manufacturer' OR EXISTS (
+        SELECT 1 FROM business_profiles bp
+        WHERE bp.user_id=u.id AND bp.profile_type='manufacturer'
+    ))";
+} elseif ($roleFilter === 'dealer') {
+    $where[] = "EXISTS (
+        SELECT 1 FROM business_profiles bp
+        WHERE bp.user_id=u.id AND bp.profile_type='dealer'
+    )";
+} elseif ($roleFilter === 'retail_seller') {
+    $where[] = "EXISTS (
+        SELECT 1 FROM business_profiles bp
+        WHERE bp.user_id=u.id AND bp.profile_type='retail_seller'
+    )";
+} elseif ($roleFilter === 'user') {
+    $where[] = "u.role='user' AND NOT EXISTS (
+        SELECT 1 FROM business_profiles bp WHERE bp.user_id=u.id
+    )";
 }
 
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-$countStmt = $pdo->prepare("SELECT COUNT(*) FROM users $whereSql");
+$countStmt = $pdo->prepare("SELECT COUNT(*) FROM users u $whereSql");
 $countStmt->execute($params);
 $userTotal = (int)$countStmt->fetchColumn();
 
@@ -893,10 +911,16 @@ $page = min($page, $pages);
 $offset = ($page - 1) * $perPage;
 
 $userStmt = $pdo->prepare(
-    "SELECT id, full_name, username, email, phone, role, status,
-            manufacturer_id, created_at, last_login
-     FROM users $whereSql
-     ORDER BY id DESC LIMIT $perPage OFFSET $offset"
+    "SELECT u.id, u.full_name, u.username, u.email, u.phone, u.role, u.status,
+            u.manufacturer_id, u.created_at, u.last_login,
+            (SELECT COUNT(*) FROM business_profiles bp
+             WHERE bp.user_id=u.id AND bp.profile_type='manufacturer') AS manufacturer_profile_count,
+            (SELECT COUNT(*) FROM business_profiles bp
+             WHERE bp.user_id=u.id AND bp.profile_type='dealer') AS dealer_profile_count,
+            (SELECT COUNT(*) FROM business_profiles bp
+             WHERE bp.user_id=u.id AND bp.profile_type='retail_seller') AS retail_seller_profile_count
+     FROM users u $whereSql
+     ORDER BY u.id DESC LIMIT $perPage OFFSET $offset"
 );
 $userStmt->execute($params);
 $users = $userStmt->fetchAll(PDO::FETCH_ASSOC);
@@ -1516,7 +1540,9 @@ for ($i=13; $i>=0; $i--):
 <option value="">Все роли</option>
 <option value="admin" <?=$roleFilter==='admin'?'selected':''?>>Администратор</option>
 <option value="manufacturer" <?=$roleFilter==='manufacturer'?'selected':''?>>Производитель</option>
-<option value="user" <?=$roleFilter==='user'?'selected':''?>>Пользователь</option>
+<option value="dealer" <?=$roleFilter==='dealer'?'selected':''?>>Дилер</option>
+<option value="retail_seller" <?=$roleFilter==='retail_seller'?'selected':''?>>Розничный продавец</option>
+<option value="user" <?=$roleFilter==='user'?'selected':''?>>Обычный пользователь</option>
 </select>
 </div>
 <div><button type="submit">Найти</button></div>
@@ -1538,7 +1564,33 @@ for ($i=13; $i>=0; $i--):
 <td><?= (int)$u['id'] ?></td>
 <td><strong><?=h($u['full_name'])?></strong><br><span class="muted">@<?=h($u['username'])?></span></td>
 <td><?=h($u['email'] ?? '—')?><br><?=h($u['phone'] ?? '')?></td>
-<td><?=h($u['role'])?></td>
+<td>
+<?php
+$userRoleLabels = [];
+
+if ($u['role'] === 'admin') {
+    $userRoleLabels[] = 'Администратор';
+} else {
+    $manufacturerCount = (int)$u['manufacturer_profile_count'];
+    $dealerCount = (int)$u['dealer_profile_count'];
+    $sellerCount = (int)$u['retail_seller_profile_count'];
+
+    if ($manufacturerCount > 0 || $u['role'] === 'manufacturer') {
+        $userRoleLabels[] = 'Производитель' . ($manufacturerCount > 1 ? ' (' . $manufacturerCount . ' профиля)' : '');
+    }
+    if ($dealerCount > 0) {
+        $userRoleLabels[] = 'Дилер' . ($dealerCount > 1 ? ' (' . $dealerCount . ' профиля)' : '');
+    }
+    if ($sellerCount > 0) {
+        $userRoleLabels[] = 'Розничный продавец' . ($sellerCount > 1 ? ' (' . $sellerCount . ' профиля)' : '');
+    }
+    if (!$userRoleLabels) {
+        $userRoleLabels[] = 'Пользователь';
+    }
+}
+echo h(implode(', ', $userRoleLabels));
+?>
+</td>
 <td><span class="pill <?=h($u['status'])?>"><?=h($u['status'])?></span></td>
 <td><?=h($u['created_at'])?></td>
 <td><?=h($u['last_login'] ?? '—')?></td>
