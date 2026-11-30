@@ -22,13 +22,32 @@ const KEEP_EMAIL = 'merdan2103@gmail.com';
 const CONFIRMATION = 'RESET TMDEALER TEST DATABASE';
 
 try {
-    $pdo = require __DIR__ . '/../config/database.php';
-    if (!$pdo instanceof PDO) {
-        throw new RuntimeException('Database connection unavailable.');
+    // Never fall back to the application's default database configuration:
+    // on the VPS that configuration points to the live TMDealer database.
+    $testDsn = getenv('TMDEALER_TEST_DB_DSN') ?: '';
+    $testDbUser = getenv('TMDEALER_TEST_DB_USER') ?: '';
+    $testDbPassword = getenv('TMDEALER_TEST_DB_PASSWORD') ?: '';
+    if ($testDsn === '' || $testDbUser === '') {
+        throw new RuntimeException(
+            'Set TMDEALER_TEST_DB_DSN and TMDEALER_TEST_DB_USER explicitly. The production config is never used by this reset tool.'
+        );
     }
 
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $pdo = new PDO($testDsn, $testDbUser, $testDbPassword, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+        PDO::ATTR_TIMEOUT => 5,
+    ]);
+
+    $database = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
+    // Accept only explicitly named TMDealer test schemas such as
+    // tmdealer_migration_test2 or tmdealer_qr_itest. Refuse "tmdealer".
+    if (!preg_match('/^tmdealer_[a-z0-9_]*test[0-9]*$/i', $database)) {
+        throw new RuntimeException(
+            "Refusing reset: '{$database}' is not a recognized TMDealer test database."
+        );
+    }
 
     $adminQuery = $pdo->prepare(
         "SELECT id, username, email, role, status
@@ -53,11 +72,6 @@ try {
         throw new RuntimeException(
             'The matching account is not an active admin. No data was changed.'
         );
-    }
-
-    $database = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
-    if ($database === '') {
-        throw new RuntimeException('No database is selected.');
     }
 
     // Keep migration history intact; clearing it could cause old migrations
