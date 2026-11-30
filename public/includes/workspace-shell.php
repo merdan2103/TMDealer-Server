@@ -6,7 +6,6 @@ $workspaceUser = $workspaceUser ?? ($user ?? $u ?? []);
 $workspaceName = (string)($workspaceUser['full_name'] ?? 'TMDealer user');
 $workspaceInitial = function_exists('mb_substr') ? mb_strtoupper(mb_substr($workspaceName,0,1)) : strtoupper(substr($workspaceName,0,1));
 ?>
-<link rel="stylesheet" href="/assets/role-workspace.css">
 <body class="workspace-body">
 <aside class="workspace-sidebar">
   <a class="workspace-brand" href="/" aria-label="TMDealer home"><span class="workspace-brand-mark">T</span><span>TMDealer</span></a>
