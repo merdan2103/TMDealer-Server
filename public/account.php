@@ -631,6 +631,9 @@ function account_value(mixed $value, string $fallback): string
         <?php endforeach; ?></select><button class="button" type="submit">Переключить профиль</button>
       </form>
       <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
+      <?php foreach($myBusinessProfiles as $bp): if((int)$bp['id']===$activeBusinessId && $bp['profile_type']==='retail_seller' && $bp['status']==='approved'): ?>
+        <p><a class="button" href="/seller-sales">Сканировать QR и зарегистрировать продажу</a></p>
+      <?php endif; endforeach; ?>
       <?php endif; ?>
       <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
         <form method="post" action="/account" class="application-form">
