@@ -17,6 +17,6 @@ jobs:
         with:
           php-version: '8.5'
           tools: none
-      - name: Lint changed application PHP files
+      - name: Lint PHP application and CLI tool files
         run: |
-          find app public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          find app public tools -type f -name '*.php' -print0 | xargs -0 -n1 php -l
