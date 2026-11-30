@@ -20,7 +20,7 @@ $csrf = tm_csrf_token();
 <div id="result" class="hidden" aria-live="polite"></div><button id="purchase" class="hidden" style="margin-top:12px">Я купил этот товар</button>
 </section></main>
 <script>
-const csrf='<?= json_encode($csrf, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>';
+const csrf=<?= json_encode($csrf, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 const video=document.getElementById('video'),start=document.getElementById('start'),stop=document.getElementById('stop'),codeInput=document.getElementById('code'),verify=document.getElementById('verify'),result=document.getElementById('result'),purchase=document.getElementById('purchase');
 let stream=null,detector=null,frame=null,verifiedCode='';
 function show(message,kind=''){result.textContent=message;result.className=kind;result.classList.remove('hidden')}
