@@ -169,7 +169,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                 $rejectedProfileId=(int)($st->fetchColumn() ?: 0);
                 if ($rejectedProfileId > 0) {
                     $upd=$businessPdo->prepare("UPDATE business_profiles SET manufacturer_id=:brand,company_name=:company,registration_number=:reg,tax_number=:tax,country=:country,address=:address,contact_person=:contact,email=:email,phone=:phone,status='pending',rejection_reason=NULL,reviewed_by=NULL,reviewed_at=NULL WHERE id=:pid AND user_id=:uid AND status='rejected'");
-                    $upd->execute($profileData + ['pid'=>$rejectedProfileId]);
+                    $updateData=$profileData;
+                    unset($updateData['type']);
+                    $upd->execute($updateData + ['pid'=>$rejectedProfileId]);
                     if ($upd->rowCount() !== 1) throw new RuntimeException('Не удалось повторно открыть отклонённый профиль.');
                     $pid=$rejectedProfileId;
                 } else {
