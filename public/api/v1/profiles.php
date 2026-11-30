@@ -20,20 +20,6 @@ $body=json_decode(file_get_contents('php://input'),true);
 if (!is_array($body)) profile_reply(400,['success'=>false,'message'=>'Invalid JSON']);
 $action=(string)($body['action']??'');
 
-if ($action==='switch') {
-    $id=filter_var($body['profile_id']??null,FILTER_VALIDATE_INT);
-    if (!$id) profile_reply(422,['success'=>false,'message'=>'profile_id is required']);
-    $q=$db->prepare("SELECT id,profile_type,manufacturer_id,status FROM business_profiles WHERE id=:id AND user_id=:uid LIMIT 1");
-    $q->execute(['id'=>$id,'uid'=>$user['id']]); $p=$q->fetch(PDO::FETCH_ASSOC);
-    if (!$p || $p['status']!=='approved') profile_reply(403,['success'=>false,'message'=>'Profile is not approved or does not belong to this account']);
-    $db->beginTransaction();
-    try {
-        $save=$db->prepare('INSERT INTO api_token_profiles(token_id,profile_id) VALUES(:tid,:pid) ON DUPLICATE KEY UPDATE profile_id=VALUES(profile_id)');
-        $save->execute(['tid'=>$user['token_id'],'pid'=>$id]); $db->commit();
-    } catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
-    profile_reply(200,['success'=>true,'active_profile'=>$p]);
-}
-
 if ($action==='apply') {
     $type=(string)($body['profile_type']??'');
     if (!in_array($type,['manufacturer','dealer','retail_seller'],true)) profile_reply(422,['success'=>false,'message'=>'Invalid profile_type']);
