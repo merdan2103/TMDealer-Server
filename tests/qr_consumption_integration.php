@@ -27,7 +27,7 @@ if ($databaseName !== 'tmdealer_qr_itest') {
 // This harness owns a brand-new, disposable schema. It refuses to run against
 // an existing clone or application database, even if the name looks correct.
 foreach (['product_codes', 'product_sales', 'product_purchases'] as $table) {
-    $check = $db->prepare('SHOW TABLES LIKE :table_name');
+    $check = $db->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = :table_name');
     $check->execute(['table_name' => $table]);
     if ($check->fetchColumn()) {
         fwrite(STDERR, "Refusing to run: {$table} already exists in {$databaseName}. Use a fresh empty test schema.\n");
