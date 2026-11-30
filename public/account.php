@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
         try {
             if ($_POST['action'] === 'select_business_profile') {
                 $profileId = filter_var($_POST['profile_id'] ?? null, FILTER_VALIDATE_INT);
-                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND status='approved' LIMIT 1");
+                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND profile_type='dealer' AND status='approved' LIMIT 1");
                 $st->execute(['id'=>$profileId,'uid'=>(int)$user['id']]);
                 if (!$profileId || !$st->fetchColumn()) throw new RuntimeException('Выбранный профиль не найден или не одобрен.');
                 $_SESSION['active_business_profile_id'] = (int)$profileId;
@@ -145,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                 if ($st->fetchColumn()) throw new RuntimeException('email_exists');
                 $code=(string)random_int(100000,999999);
                 $pdo->prepare('DELETE FROM email_change_verifications WHERE user_id=:id')->execute(['id'=>(int)$user['id']]);
-                $st=$pdo->prepare('INSERT INTO email_change_verifications (user_id,new_email,code_hash,expires_at) VALUES (:id,:email,:hash,DATE_ADD(NOW(),INTERVAL 10 MINUTE))');
+                $st=$pdo->prepare('INSERT INTO email_change_verifications (user_id,new_email,code_hash,expires_at) VALUES (:id,:email,:hash,DATE_ADD(NOW(),INTERVAL 5 MINUTE))');
                 $st->execute(['id'=>(int)$user['id'],'email'=>$newEmail,'hash'=>password_hash($code,PASSWORD_DEFAULT)]);
                 tm_send_verification_email($newEmail,(string)$user['full_name'],$code);
                 $accountMessage='email_code_sent'; $accountMessageType='success';
