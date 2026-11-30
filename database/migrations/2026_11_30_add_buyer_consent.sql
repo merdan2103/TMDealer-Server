@@ -3,6 +3,13 @@
 ALTER TABLE product_sales
     ADD COLUMN buyer_consent TINYINT(1) NOT NULL DEFAULT 0 AFTER buyer_phone;
 
+-- Historical rows predate explicit consent tracking. Do not retain buyer PII
+-- when there is no recorded evidence that the buyer consented.
+UPDATE product_sales
+SET buyer_name = NULL,
+    buyer_phone = NULL
+WHERE buyer_consent = 0;
+
 
 -- Store customer-confirmed purchases separately from seller-registered sales.
 -- A product QR code can be linked to only one customer purchase.
