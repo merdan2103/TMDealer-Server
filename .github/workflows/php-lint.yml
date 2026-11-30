@@ -20,6 +20,14 @@ jobs:
       - name: Lint PHP application and CLI tool files
         run: |
           find app public tools tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify destructive reset refuses implicit database configuration
+        run: |
+          if output="$(php tools/reset-test-database.php 2>&1)"; then
+            echo "Reset tool unexpectedly accepted an implicit database configuration."
+            exit 1
+          fi
+          echo "$output"
+          echo "$output" | grep -Fq "Set TMDEALER_TEST_DB_DSN"
 
   qr-consumption-integration:
     runs-on: ubuntu-latest
