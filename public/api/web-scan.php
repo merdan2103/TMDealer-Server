@@ -73,16 +73,30 @@ try {
             web_scan_respond(403, ['success'=>false,'message'=>'Only a customer account without an active business profile can confirm its own purchase']);
         }
         $pdo->beginTransaction();
+        // Serialize customer confirmations and seller sales on the same QR row.
         $lock = $pdo->prepare("SELECT id,product_id,code_type,sold_at FROM product_codes WHERE code_value=:code LIMIT 1 FOR UPDATE");
         $lock->execute(['code'=>$code]);
         $qr = $lock->fetch(PDO::FETCH_ASSOC);
         if (!$qr) { $pdo->rollBack(); web_scan_respond(404,['success'=>false,'message'=>'QR code not found']); }
         if (strtoupper((string)$qr['code_type']) !== 'QR') { $pdo->rollBack(); web_scan_respond(400,['success'=>false,'message'=>'Only QR codes can be purchased']); }
+        if ($qr['sold_at'] !== null) {
+            $pdo->rollBack();
+            web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
+        }
         $valid = $pdo->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
         $valid->execute(['pid'=>$qr['product_id']]);
         if (!$valid->fetchColumn()) { $pdo->rollBack(); web_scan_respond(404,['success'=>false,'message'=>'Published product not found']); }
         $save = $pdo->prepare("INSERT INTO product_purchases(user_id,product_code_id,product_id,purchased_at) VALUES(:uid,:code,:product,NOW())");
         $save->execute(['uid'=>(int)$user['id'],'code'=>$qr['id'],'product'=>$qr['product_id']]);
+
+        // Consume the QR, but do not set seller attribution for a customer confirmation.
+        $consume = $pdo->prepare("UPDATE product_codes SET sold_at=NOW() WHERE id=:id AND sold_at IS NULL");
+        $consume->execute(['id'=>$qr['id']]);
+        if ($consume->rowCount() !== 1) {
+            $pdo->rollBack();
+            web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
+        }
+
         $pdo->commit();
         web_scan_respond(200,['success'=>true,'message'=>'Purchase confirmed and linked to your account']);
     }
@@ -156,6 +170,16 @@ try {
     ]);
 
 } catch (Throwable $e) {
+    // A duplicate product_purchases.product_code_id means this QR was already consumed.
+    $driverError = $e instanceof PDOException ? (int)($e->errorInfo[1] ?? 0) : 0;
+    if ($driverError === 1062) {
+        web_scan_respond(409, [
+            'success' => false,
+            'already_purchased' => true,
+            'message' => 'This QR code has already been used'
+        ]);
+    }
+
     error_log('TMDealer web scan API error: ' . $e->getMessage());
 
     web_scan_respond(500, [
