@@ -13,7 +13,7 @@ $csrf=tm_csrf_token();
 <div id="sale" class="hidden"><h2>2. Данные покупателя</h2><div class="buyer"><p><strong>Покупатель согласен предоставить свои данные?</strong></p><label><input type="radio" name="consent" value="yes"> Да, согласен</label><label><input type="radio" name="consent" value="no"> Нет, оформить анонимно</label><div id="buyer-fields" class="buyer-fields"><input id="buyer-name" maxlength="150" placeholder="Имя покупателя"><input id="buyer-phone" maxlength="40" placeholder="Телефон покупателя"></div></div><button id="register" style="margin-top:14px">Зарегистрировать продажу</button></div>
 </section></main>
 <script>
-const csrf='<?=json_encode($csrf,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>'.slice(1,-1);
+const csrf=<?=json_encode($csrf,JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
 const $=id=>document.getElementById(id),video=$('video'),start=$('start'),stop=$('stop'),code=$('code'),verify=$('verify'),result=$('result'),sale=$('sale'),register=$('register'),fields=$('buyer-fields');let stream=null,detector=null,frame=null,verifiedCode='';
 function msg(t,k=''){result.textContent=t;result.className=k;result.classList.remove('hidden')}
 async function stopCam(){if(frame)cancelAnimationFrame(frame);frame=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.classList.add('hidden');start.disabled=false;stop.disabled=true}
