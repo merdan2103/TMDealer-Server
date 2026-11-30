@@ -177,6 +177,10 @@ try {
     ]);
 
 } catch (Throwable $e) {
+    if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+
     // A duplicate product_purchases.product_code_id means this QR was already consumed.
     $driverError = $e instanceof PDOException ? (int)($e->errorInfo[1] ?? 0) : 0;
     if ($driverError === 1062) {
