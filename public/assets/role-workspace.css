@@ -1,0 +1,38 @@
+:root{--ws-bg:#f4f7fb;--ws-panel:#fff;--ws-text:#172b4d;--ws-muted:#64748b;--ws-line:#e5eaf2;--ws-blue:#175cd3;--ws-sidebar:#10243e}
+*{box-sizing:border-box}
+body.workspace-body{margin:0;min-height:100vh;background:var(--ws-bg);color:var(--ws-text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.workspace-sidebar{position:fixed;inset:0 auto 0 0;width:248px;padding:26px 18px;background:var(--ws-sidebar);color:#eaf1fb;display:flex;flex-direction:column;z-index:20}
+.workspace-brand{display:flex;align-items:center;gap:10px;padding:0 12px 30px;color:#fff;text-decoration:none;font-size:23px;font-weight:800;letter-spacing:-.7px}
+.workspace-brand-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#64a6ff,#175cd3);display:grid;place-items:center;color:#fff;font-size:18px}
+.workspace-nav-label{padding:10px 12px;color:#91a4bd;font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
+.workspace-nav{display:grid;gap:6px}
+.workspace-nav a{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:10px;color:#c5d2e3;text-decoration:none;font-weight:600;transition:background .15s,color .15s}
+.workspace-nav a:hover,.workspace-nav a.active{background:#203b5e;color:#fff}
+.workspace-nav a.active{box-shadow:inset 3px 0 #65a5ff}
+.workspace-sidebar-foot{margin-top:auto;padding:16px 12px 4px;color:#91a4bd;font-size:12px;line-height:1.6;border-top:1px solid #ffffff18}
+.workspace-main{min-height:100vh;margin-left:248px}
+.workspace-topbar{height:76px;padding:0 34px;background:#fff;border-bottom:1px solid var(--ws-line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.workspace-topbar-title{font-size:14px;color:var(--ws-muted);font-weight:600}
+.workspace-user{display:flex;align-items:center;gap:12px;color:var(--ws-text);font-weight:650}
+.workspace-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#e8f1ff;color:var(--ws-blue);font-weight:800}
+.workspace-top-actions{display:flex;align-items:center;gap:14px}
+.workspace-top-actions a{color:var(--ws-blue);text-decoration:none;font-weight:650}
+.workspace-content{max-width:1440px;margin:0 auto;padding:30px 34px 48px}
+.workspace-content .container{max-width:100%;margin:0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.workspace-content h1{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.8px;color:#142b49}
+.workspace-content .subtitle{color:var(--ws-muted)}
+.workspace-content .profile,.workspace-content .manufacturer-section,.workspace-content .account-section{background:var(--ws-panel);border:1px solid var(--ws-line);border-radius:16px;padding:22px 26px;margin:18px 0;box-shadow:0 5px 18px #19385a08}
+.workspace-content .manufacturer-section{border-top:1px solid var(--ws-line)}
+.workspace-content .item{border-color:var(--ws-line)}
+.workspace-content .application-form input,.workspace-content .application-form textarea,.workspace-content .application-form select,.workspace-content input,.workspace-content select{max-width:100%;border:1px solid #d5deea;border-radius:9px}
+.workspace-content .button,.workspace-content button{border-radius:9px;background:var(--ws-blue);font-weight:700}
+.workspace-content .language{justify-content:flex-start;margin:0 0 18px}
+.workspace-content .actions{margin-top:24px}
+.workspace-content .logout{background:#c83c48}
+.workspace-content .card{max-width:none;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.workspace-content .retail-panel{background:#fff;border:1px solid var(--ws-line);border-radius:16px;padding:24px;box-shadow:0 5px 18px #19385a08}
+.workspace-content .retail-panel label{color:#34445b}
+.workspace-content .retail-panel video{border-radius:12px}
+.workspace-content .retail-panel .msg{border-radius:10px}
+@media(max-width:900px){.workspace-sidebar{width:210px}.workspace-main{margin-left:210px}.workspace-content{padding:24px 20px}.workspace-topbar{padding:0 20px}}
+@media(max-width:680px){.workspace-sidebar{position:static;width:auto;height:auto;padding:12px 14px}.workspace-brand{padding:0 6px 10px}.workspace-nav{display:flex;overflow-x:auto}.workspace-nav-label,.workspace-sidebar-foot{display:none}.workspace-nav a{white-space:nowrap;padding:9px 11px;font-size:13px}.workspace-main{margin-left:0}.workspace-topbar{height:auto;min-height:62px;padding:12px 16px}.workspace-content{padding:18px 14px 32px}.workspace-content .profile,.workspace-content .manufacturer-section,.workspace-content .account-section{padding:18px}.workspace-user-name{display:none}}
