@@ -5,6 +5,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 require_once '/var/www/tmdealer/app/auth.php';
+require_once '/var/www/tmdealer/app/qr_consumption.php';
 
 function web_scan_respond(int $status, array $data): never
 {
@@ -73,23 +74,8 @@ try {
             web_scan_respond(403, ['success'=>false,'message'=>'Only a customer account without an active business profile can confirm its own purchase']);
         }
         $pdo->beginTransaction();
-        // Serialize customer confirmations and seller sales on the same QR row.
-        $lock = $pdo->prepare("SELECT id,product_id,code_type,sold_at FROM product_codes WHERE code_value=:code LIMIT 1 FOR UPDATE");
-        $lock->execute(['code'=>$code]);
-        $qr = $lock->fetch(PDO::FETCH_ASSOC);
-        if (!$qr) { $pdo->rollBack(); web_scan_respond(404,['success'=>false,'message'=>'QR code not found']); }
-        if (strtoupper((string)$qr['code_type']) !== 'QR') { $pdo->rollBack(); web_scan_respond(400,['success'=>false,'message'=>'Only QR codes can be purchased']); }
-        if ($qr['sold_at'] !== null) {
-            $pdo->rollBack();
-            web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
-        }
-        // Protect against legacy seller records created before sold_at was reliably maintained.
-        $historyCheck = $pdo->prepare("SELECT EXISTS(SELECT 1 FROM product_sales WHERE product_code_id=:sale_code) OR EXISTS(SELECT 1 FROM product_purchases WHERE product_code_id=:purchase_code)");
-        $historyCheck->execute(['sale_code'=>$qr['id'],'purchase_code'=>$qr['id']]);
-        if ((int)$historyCheck->fetchColumn() === 1) {
-            $pdo->rollBack();
-            web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
-        }
+        // Shared lock and availability check also used by Retail Seller registration.
+        $qr = tm_lock_available_qr($pdo, $code);
         $valid = $pdo->prepare("SELECT p.id FROM products p JOIN manufacturers m ON m.id=p.manufacturer_id WHERE p.id=:pid AND p.status='published' AND m.status='approved' LIMIT 1");
         $valid->execute(['pid'=>$qr['product_id']]);
         if (!$valid->fetchColumn()) { $pdo->rollBack(); web_scan_respond(404,['success'=>false,'message'=>'Published product not found']); }
@@ -97,12 +83,7 @@ try {
         $save->execute(['uid'=>(int)$user['id'],'code'=>$qr['id'],'product'=>$qr['product_id']]);
 
         // Consume the QR, but do not set seller attribution for a customer confirmation.
-        $consume = $pdo->prepare("UPDATE product_codes SET sold_at=NOW() WHERE id=:id AND sold_at IS NULL");
-        $consume->execute(['id'=>$qr['id']]);
-        if ($consume->rowCount() !== 1) {
-            $pdo->rollBack();
-            web_scan_respond(409,['success'=>false,'already_sold'=>true,'message'=>'This QR code has already been used']);
-        }
+        tm_mark_customer_qr_used($pdo, $qr['id']);
 
         $pdo->commit();
         web_scan_respond(200,['success'=>true,'message'=>'Purchase confirmed and linked to your account']);
@@ -179,6 +160,14 @@ try {
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
+    }
+
+    if ($e instanceof TMDealerQrUseException) {
+        web_scan_respond($e->httpStatus, [
+            'success' => false,
+            'already_sold' => $e->httpStatus === 409,
+            'message' => $e->getMessage(),
+        ]);
     }
 
     // A duplicate product_purchases.product_code_id means this QR was already consumed.
