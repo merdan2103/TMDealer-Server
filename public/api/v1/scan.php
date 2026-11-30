@@ -41,6 +41,9 @@ try {
             pc.sold_at,
             pc.sold_by,
             seller.full_name AS sold_by_name,
+            pp.id AS purchase_id,
+            pp.purchased_at,
+            buyer.full_name AS purchased_by_name,
             p.id AS product_id,
             p.product_name,
             p.model,
@@ -53,6 +56,8 @@ try {
         INNER JOIN manufacturers m ON m.id = p.manufacturer_id
         INNER JOIN categories c ON c.id = p.category_id
         LEFT JOIN users seller ON seller.id = pc.sold_by
+        LEFT JOIN product_purchases pp ON pp.product_code_id = pc.id
+        LEFT JOIN users buyer ON buyer.id = pp.buyer_user_id
         WHERE pc.code_value = :code
           AND p.status = 'published'
           AND m.status = 'approved'
@@ -94,6 +99,8 @@ try {
         ? (int)$product['sold_by']
         : null;
     $product['is_sold'] = $product['sold_at'] !== null;
+    $product['is_purchased'] = $product['purchase_id'] !== null;
+    $product['purchase_id'] = $product['purchase_id'] !== null ? (int)$product['purchase_id'] : null;
 
     api_json_response(200, [
         'success' => true,
