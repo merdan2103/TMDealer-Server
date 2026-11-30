@@ -7,6 +7,9 @@ $input=json_decode(file_get_contents('php://input') ?: '{}',true);
 if (!is_array($input)) api_json_response(400,['success'=>false,'message'=>'Invalid JSON']);
 $db=tm_db();
 if (($input['action'] ?? '') === 'customer') {
+    if (($user['role'] ?? '') !== 'user') {
+        api_json_response(403,['success'=>false,'message'=>'Only customer accounts can switch to the customer profile']);
+    }
     $clear=$db->prepare('DELETE FROM api_token_profiles WHERE token_id=:tid');
     $clear->execute(['tid'=>$user['token_id']]);
     api_json_response(200,['success'=>true,'active_profile'=>null,'message'=>'Customer account selected']);
