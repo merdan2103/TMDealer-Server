@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
         try {
             if ($_POST['action'] === 'select_business_profile') {
                 $profileId = filter_var($_POST['profile_id'] ?? null, FILTER_VALIDATE_INT);
-                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND status='approved' LIMIT 1");
+                $st = $businessPdo->prepare("SELECT id FROM business_profiles WHERE id=:id AND user_id=:uid AND profile_type='dealer' AND status='approved' LIMIT 1");
                 $st->execute(['id'=>$profileId,'uid'=>(int)$user['id']]);
                 if (!$profileId || !$st->fetchColumn()) throw new RuntimeException('Выбранный профиль не найден или не одобрен.');
                 $_SESSION['active_business_profile_id'] = (int)$profileId;
@@ -424,7 +424,7 @@ $activeBusinessId=(int)($_SESSION['active_business_profile_id']??0);
 <div class="profile-list">
 <?php foreach($myBusinessProfiles as $bp):?>
 <div class="profile-row"><div><strong><?=md_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=md_h($bp['company_name'])?></strong><small>Status: <?=md_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Brand: '.md_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · '.md_h($bp['rejection_reason']):''?></small></div>
-<?php if($bp['status']==='approved'):?><form method="post" class="inline-form"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="select_business_profile"><input type="hidden" name="profile_id" value="<?=(int)$bp['id']?>"><?php if($activeBusinessId===(int)$bp['id']):?><span class="badge">Active</span><?php else:?><button class="btn small" type="submit">Switch profile</button><?php endif;?></form><?php endif;?></div>
+<?php if($bp['status']==='approved' && $bp['profile_type']==='dealer'):?><form method="post" class="inline-form"><input type="hidden" name="csrf_token" value="<?=md_h($csrf)?>"><input type="hidden" name="action" value="select_business_profile"><input type="hidden" name="profile_id" value="<?=(int)$bp['id']?>"><?php if($activeBusinessId===(int)$bp['id']):?><span class="badge">Active</span><?php else:?><button class="btn small" type="submit">Switch profile</button><?php endif;?></form><?php elseif($bp['status']==='approved'):?><span class="badge">Approved</span><?php endif;?></div>
 <?php endforeach;?></div>
 <?php else:?><p class="muted">No business profiles yet.</p><?php endif;?>
 <details style="margin-top:18px"><summary style="cursor:pointer;font-weight:650">Apply for a new business profile</summary>
