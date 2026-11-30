@@ -608,7 +608,7 @@ function account_value(mixed $value, string $fallback): string
     <section class="account-section" style="margin-top:24px">
       <h2>Проверка товара и мои покупки</h2>
       <p>Сканируйте QR-код товара, проверьте его подлинность и подтвердите собственную покупку.</p>
-      <a class="button" href="/purchases">Открыть сканер QR-кодов</a>
+      <a class="button" href="/purchases.php">Открыть сканер QR-кодов</a>
     </section>
     <?php endif; ?>
 
