@@ -24,11 +24,12 @@ $text = [
         'submit' => 'Войти',
         'forgot' => 'Забыли пароль?',
         'forgot_title' => 'Восстановление пароля',
-        'forgot_subtitle' => 'Введите email, указанный при регистрации. Мы отправим ссылку для восстановления пароля.',
+        'forgot_subtitle' => 'Введите email, указанный при регистрации. Мы отправим восьмизначный код восстановления.',
         'email' => 'Ваш Email',
-        'send_reset' => 'Отправить ссылку',
+        'send_reset' => 'Отправить код',
+        'code' => 'Код из письма', 'new_password' => 'Новый пароль', 'confirm_password' => 'Повторите новый пароль', 'reset_password' => 'Сохранить новый пароль', 'reset_success' => 'Пароль успешно изменён. Теперь можно войти.', 'reset_failed' => 'Код неверный или истёк. Проверьте данные и попробуйте снова.', 'password_short' => 'Пароль должен содержать не менее 12 символов.', 'password_mismatch' => 'Пароли не совпадают.', 'code_note' => 'Код действует 10 минут и может быть использован один раз.',
         'back_login' => 'Вернуться ко входу',
-        'reset_sent' => 'Если аккаунт с таким email существует, инструкция по восстановлению пароля будет отправлена на него.',
+        'reset_sent' => 'Если аккаунт с таким email существует, на него будет отправлен код восстановления.' ,
         'reset_error' => 'Не удалось отправить запрос. Попробуйте позже.',
         'no_account' => 'Нет аккаунта?',
         'register' => 'Зарегистрироваться',
@@ -48,11 +49,12 @@ $text = [
         'submit' => 'Sign In',
         'forgot' => 'Forgot Password?',
         'forgot_title' => 'Password Recovery',
-        'forgot_subtitle' => 'Enter the email address associated with your account. We will send you a password reset link.',
+        'forgot_subtitle' => 'Enter your account email. We will send an eight-digit recovery code.',
         'email' => 'Your Email',
-        'send_reset' => 'Send Reset Link',
+        'send_reset' => 'Send Code',
+        'code' => 'Email recovery code', 'new_password' => 'New password', 'confirm_password' => 'Confirm new password', 'reset_password' => 'Save new password', 'reset_success' => 'Your password has been changed. You can now sign in.', 'reset_failed' => 'The code is incorrect or expired. Check your details and try again.', 'password_short' => 'Password must contain at least 12 characters.', 'password_mismatch' => 'Passwords do not match.', 'code_note' => 'The code is valid for 10 minutes and can only be used once.',
         'back_login' => 'Back to Sign In',
-        'reset_sent' => 'If an account with this email exists, password recovery instructions will be sent to it.',
+        'reset_sent' => 'If an account with this email exists, a recovery code will be sent to it.',
         'reset_error' => 'Unable to process the request. Please try again later.',
         'no_account' => "Don't have an account?",
         'register' => 'Register',
@@ -72,11 +74,12 @@ $text = [
         'submit' => 'Girmek',
         'forgot' => 'Açar sözüňizi unutdyňyzmy?',
         'forgot_title' => 'Açar sözi dikeltmek',
-        'forgot_subtitle' => 'Hasabyňyza degişli email salgysyny giriziň. Size dikeldiş salgysyny ibereris.',
+        'forgot_subtitle' => 'Hasabyňyza degişli email salgysyny giriziň. Size sekiz belgili dikeldiş kody ibereris.',
         'email' => 'Email salgyňyz',
-        'send_reset' => 'Dikeldiş salgysyny ibermek',
+        'send_reset' => 'Kody ibermek',
+        'code' => 'Email dikeldiş kody', 'new_password' => 'Täze açar söz', 'confirm_password' => 'Täze açar sözi tassyklaň', 'reset_password' => 'Täze açar sözi saklaň', 'reset_success' => 'Açar söz üýtgedildi. Indi ulgama girip bilersiňiz.', 'reset_failed' => 'Kod nädogry ýa-da möhleti geçen.', 'password_short' => 'Açar söz azyndan 12 simwol bolmaly.', 'password_mismatch' => 'Açar sözler gabat gelmeýär.', 'code_note' => 'Kod 10 minut hereket edýär we diňe bir gezek ulanylýar.',
         'back_login' => 'Giriş sahypasyna dolanmak',
-        'reset_sent' => 'Şeýle email bilen hasap bar bolsa, dikeldiş görkezmeleri şol salga iberiler.',
+        'reset_sent' => 'Şeýle email bilen hasap bar bolsa, dikeldiş kody şol salga iberiler.',
         'reset_error' => 'Haýyş ýerine ýetirilmedi. Soňrak gaýtadan synanyşyň.',
         'no_account' => 'Hasabyňyz ýokmy?',
         'register' => 'Hasaba alynmak',
@@ -391,6 +394,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </button>
         </form>
 
+        <form id="reset-form" hidden>
+            <label for="recovery-code"><?= htmlspecialchars($t['code'], ENT_QUOTES, 'UTF-8') ?></label>
+            <input id="recovery-code" name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" minlength="8" required autocomplete="one-time-code">
+            <p class="subtitle"><?= htmlspecialchars($t['code_note'], ENT_QUOTES, 'UTF-8') ?></p>
+            <label for="new-password"><?= htmlspecialchars($t['new_password'], ENT_QUOTES, 'UTF-8') ?></label>
+            <input id="new-password" type="password" minlength="12" required autocomplete="new-password">
+            <label for="confirm-new-password"><?= htmlspecialchars($t['confirm_password'], ENT_QUOTES, 'UTF-8') ?></label>
+            <input id="confirm-new-password" type="password" minlength="12" required autocomplete="new-password">
+            <button type="submit"><?= htmlspecialchars($t['reset_password'], ENT_QUOTES, 'UTF-8') ?></button>
+        </form>
+
         <a href="#" class="back-link" id="back-login">
             <?= htmlspecialchars($t['back_login'], ENT_QUOTES, 'UTF-8') ?>
         </a>
@@ -402,14 +416,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     const loginPanel = document.getElementById('login-panel');
     const recoveryPanel = document.getElementById('recovery-panel');
     const recoveryForm = document.getElementById('recovery-form');
+    const resetForm = document.getElementById('reset-form');
     const recoveryMessage = document.getElementById('recovery-message');
     const recoverySubmit = document.getElementById('recovery-submit');
     const recoveryEmail = document.getElementById('recovery-email');
 
     const messages = {
         sent: <?= json_encode($t['reset_sent'], JSON_UNESCAPED_UNICODE) ?>,
+        success: <?= json_encode($t['reset_success'], JSON_UNESCAPED_UNICODE) ?>,
+        failed: <?= json_encode($t['reset_failed'], JSON_UNESCAPED_UNICODE) ?>,
+        short: <?= json_encode($t['password_short'], JSON_UNESCAPED_UNICODE) ?>,
+        mismatch: <?= json_encode($t['password_mismatch'], JSON_UNESCAPED_UNICODE) ?>,
         error: <?= json_encode($t['reset_error'], JSON_UNESCAPED_UNICODE) ?>
     };
+
+    function showMessage(message, isError = false) {
+        recoveryMessage.className = isError ? 'error' : 'notice';
+        recoveryMessage.textContent = message;
+        recoveryMessage.hidden = false;
+    }
 
     document.getElementById('show-recovery').addEventListener('click', (event) => {
         event.preventDefault();
@@ -424,43 +449,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         loginPanel.hidden = false;
         recoveryMessage.hidden = true;
         recoveryForm.reset();
+        resetForm.reset();
+        recoveryForm.hidden = false;
+        resetForm.hidden = true;
     });
 
     recoveryForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-
         recoveryMessage.hidden = true;
         recoverySubmit.disabled = true;
-
         try {
             const response = await fetch('/api/v1/auth/forgot-password', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    email: recoveryEmail.value.trim()
-                })
+                headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                body: JSON.stringify({action: 'request', email: recoveryEmail.value.trim()})
             });
-
             const data = await response.json();
-
-            if (!response.ok || data.success !== true) {
-                throw new Error('Request failed');
-            }
-
-            recoveryMessage.className = 'notice';
-            recoveryMessage.textContent = messages.sent;
-            recoveryMessage.hidden = false;
+            if (!response.ok || data.success !== true) throw new Error('request');
+            showMessage(messages.sent);
             recoveryForm.hidden = true;
-
+            resetForm.hidden = false;
+            document.getElementById('recovery-code').focus();
         } catch (error) {
-            recoveryMessage.className = 'error';
-            recoveryMessage.textContent = messages.error;
-            recoveryMessage.hidden = false;
+            showMessage(messages.error, true);
         } finally {
             recoverySubmit.disabled = false;
+        }
+    });
+
+    resetForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const code = document.getElementById('recovery-code').value.trim();
+        const password = document.getElementById('new-password').value;
+        const confirm = document.getElementById('confirm-new-password').value;
+        if (password.length < 12) return showMessage(messages.short, true);
+        if (password !== confirm) return showMessage(messages.mismatch, true);
+        const submit = resetForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+            const response = await fetch('/api/v1/auth/forgot-password', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                body: JSON.stringify({action: 'reset', code, password, confirm_password: confirm})
+            });
+            const data = await response.json();
+            if (!response.ok || data.success !== true) throw new Error(data.message || 'reset');
+            showMessage(messages.success);
+            resetForm.hidden = true;
+            const back = document.getElementById('back-login');
+            back.textContent = <?= json_encode($t['back_login'], JSON_UNESCAPED_UNICODE) ?>;
+        } catch (error) {
+            showMessage(error.message && error.message !== 'reset' ? error.message : messages.failed, true);
+        } finally {
+            submit.disabled = false;
         }
     });
 })();
