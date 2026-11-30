@@ -18,6 +18,12 @@ try {
     $offset = max(0, (int)($_GET['offset'] ?? 0));
     $db = tm_db();
 
+    $profileCheck = $db->prepare('SELECT profile_id FROM api_token_profiles WHERE token_id=:tid LIMIT 1');
+    $profileCheck->execute(['tid'=>$user['token_id']]);
+    if ($profileCheck->fetchColumn()) {
+        api_json_response(403, ['success'=>false,'message'=>'Switch to your ordinary customer account to view purchase history']);
+    }
+
     $stmt = $db->prepare(
         "SELECT pp.id, pp.purchased_at, pc.code_value,
                 p.id AS product_id, p.product_name, p.model,
