@@ -260,7 +260,7 @@ try {
     $response = $request('/api/v1/profile/select.php', $customerToken, ['action' => 'switch', 'profile_id' => 3002]);
     api_test_assert($response['status'] === 403, 'customer cannot select another account profile');
     $response = $request('/api/v1/profile/select.php', $customerToken, ['action' => 'customer']);
-    api_test_assert($response['status'] === 200 && ($response['body']['active_profile'] ?? 'not-null') === null, 'customer can switch back to ordinary profile');
+    api_test_assert($response['status'] === 200 && array_key_exists('active_profile', $response['body']) && $response['body']['active_profile'] === null, 'customer can switch back to ordinary profile');
     $active->execute();
     api_test_assert($active->fetchColumn() === false, 'customer profile switch clears token profile mapping');
     $response = $request('/api/v1/profile/select.php', $sellerToken, ['action' => 'customer']);
