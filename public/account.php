@@ -604,6 +604,14 @@ function account_value(mixed $value, string $fallback): string
         </form>
     </section>
 
+    <?php if (($user['role'] ?? '') === 'user' && empty($_SESSION['active_business_profile_id'])): ?>
+    <section class="account-section" style="margin-top:24px">
+      <h2>Проверка товара и мои покупки</h2>
+      <p>Сканируйте QR-код товара, проверьте его подлинность и подтвердите собственную покупку.</p>
+      <a class="button" href="/purchases">Открыть сканер QR-кодов</a>
+    </section>
+    <?php endif; ?>
+
     <section class="account-section" style="margin-top:24px">
       <h2>Бизнес-профили</h2>
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
