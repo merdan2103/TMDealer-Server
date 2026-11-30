@@ -17,11 +17,6 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-if (!function_exists('readline')) {
-    fwrite(STDERR, "PHP readline extension is required.\n");
-    exit(1);
-}
-
 const KEEP_USERNAME = 'merdan2103';
 const KEEP_EMAIL = 'merdan2103@gmail.com';
 const CONFIRMATION = 'RESET TMDEALER TEST DATABASE';
@@ -70,7 +65,7 @@ try {
     $preservedTables = ['migrations', 'schema_migrations'];
 
     $tableQuery = $pdo->prepare(
-        "SELECT TABLE_NAME
+        "SELECT TABLE_NAME, ENGINE
          FROM information_schema.TABLES
          WHERE TABLE_SCHEMA = :database
            AND TABLE_TYPE = 'BASE TABLE'
@@ -80,15 +75,29 @@ try {
     $tables = $tableQuery->fetchAll(PDO::FETCH_COLUMN);
 
     $targets = [];
-    foreach ($tables as $table) {
+    foreach ($tables as $tableInfo) {
+        $table = (string)$tableInfo['TABLE_NAME'];
         if ($table === 'users' || in_array($table, $preservedTables, true)) {
             continue;
+        }
+        if (strtoupper((string)$tableInfo['ENGINE']) !== 'INNODB') {
+            throw new RuntimeException(
+                "Table {$table} is not InnoDB; refusing a reset that cannot be rolled back safely."
+            );
         }
         $targets[] = $table;
     }
 
     $quote = static fn(string $identifier): string =>
         '`' . str_replace('`', '``', $identifier) . '`';
+
+    $usersEngine = $pdo->query(
+        "SELECT ENGINE FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'"
+    )->fetchColumn();
+    if (strtoupper((string)$usersEngine) !== 'INNODB') {
+        throw new RuntimeException('The users table is not InnoDB. No data was changed.');
+    }
 
     fwrite(STDOUT, "Database: {$database}\n");
     fwrite(STDOUT, "Administrator to keep: " . KEEP_USERNAME . " / " . KEEP_EMAIL . "\n");
@@ -112,7 +121,9 @@ try {
     fwrite(STDOUT, "Migration history tables, if present, will be preserved.\n");
     fwrite(STDOUT, "This operation is irreversible. Take a database backup first.\n\n");
 
-    $confirmation = readline('Type exactly "' . CONFIRMATION . '" to continue: ');
+    fwrite(STDOUT, 'Type exactly "' . CONFIRMATION . '" to continue: ');
+    $confirmation = fgets(STDIN);
+    $confirmation = $confirmation === false ? '' : trim($confirmation);
     if ($confirmation !== CONFIRMATION) {
         fwrite(STDOUT, "Confirmation did not match. Nothing was changed.\n");
         exit(0);
