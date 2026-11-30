@@ -72,7 +72,7 @@ try {
          ORDER BY TABLE_NAME"
     );
     $tableQuery->execute(['database' => $database]);
-    $tables = $tableQuery->fetchAll(PDO::FETCH_COLUMN);
+    $tables = $tableQuery->fetchAll(PDO::FETCH_ASSOC);
 
     $targets = [];
     foreach ($tables as $tableInfo) {
