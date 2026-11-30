@@ -13,7 +13,7 @@ try {
     if (($user['role'] ?? '') !== 'user') {
         api_json_response(403, ['success'=>false,'message'=>'Only ordinary customer accounts can confirm their own purchase']);
     }
-    $activeProfile = $db = tm_db();
+    $db = tm_db();
     $profileCheck = $db->prepare('SELECT profile_id FROM api_token_profiles WHERE token_id=:tid LIMIT 1');
     $profileCheck->execute(['tid'=>$user['token_id']]);
     if ($profileCheck->fetchColumn()) {
