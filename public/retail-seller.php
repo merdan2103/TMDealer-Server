@@ -197,7 +197,7 @@ $workspaceLang=$lang;
 <div class="cards seller-stats">
  <div class="card"><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?><strong><?= (int)$sellerSaleCount ?></strong></div>
  <div class="card"><?=rh($lang==='ru'?'Продажи сегодня':($lang==='tk'?'Şu günki satuwlar':'Sales today'))?><strong><?= (int)$sellerTodayCount ?></strong></div>
- <div class="card"><?=rh($lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile'))?><strong class="seller-profile-value"><?= $active ? rh($active['company_name']) : rh($rt['no_profile']) ?></strong></div>
+ <div class="card"><?=rh($lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile'))?><strong class="seller-profile-value"><?= $active ? rh($profiles[array_search($active,$ids,true)]['company_name'] ?? '') : rh($rt['no_profile']) ?></strong></div>
  <div class="card"><?=rh($lang==='ru'?'Статус профиля':($lang==='tk'?'Profil ýagdaýy':'Profile status'))?><strong><?= $profiles ? rh($rt['status']) : rh($rt['no_profile']) ?></strong></div>
 </div>
 <div class="overview-lower">
