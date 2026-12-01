@@ -136,18 +136,15 @@ $workspaceLang=$lang;
       <?php endforeach;?>
     </select>
   </form>
-  <label for="code"><?=rh($rt['qr'])?></label>
-  <input id="code" placeholder="<?=rh($rt['placeholder'])?>" autocomplete="off">
-  <button id="start" type="button"><?=rh($rt['camera'])?></button>
-  <button id="stop" type="button"><?=rh($rt['stop'])?></button>
-  <video id="video" playsinline hidden></video>
-  <label><input type="checkbox" id="consent"> <?=rh($rt['consent'])?></label>
-  <div id="buyer" hidden>
-    <label><?=rh($rt['name'])?></label><input id="name" autocomplete="name">
-    <label><?=rh($rt['phone'])?></label><input id="phone" autocomplete="tel">
+  <div class="seller-scanner-card">
+    <div class="scanner-card-heading"><span class="scanner-icon">▣</span><div><h2><?=rh($lang==='ru'?'Сканирование товара':($lang==='tk'?'Harydy skanirlemek':'Scan a product'))?></h2><p><?=rh($lang==='ru'?'Отсканируйте QR-код камерой или введите его вручную.':($lang==='tk'?'QR kody kamera bilen skanirläň ýa-da el bilen giriziň.':'Scan the QR code with your camera or enter it manually.'))?></p></div></div>
+    <div class="scanner-input-row"><div class="scanner-code-field"><label for="code"><?=rh($rt['qr'])?></label><input id="code" placeholder="<?=rh($rt['placeholder'])?>" autocomplete="off"></div><div class="scanner-actions"><button id="start" type="button" class="scanner-secondary"><?=rh($rt['camera'])?></button><button id="stop" type="button" class="scanner-secondary"><?=rh($rt['stop'])?></button></div></div>
+    <video id="video" playsinline hidden></video>
+    <div class="buyer-consent-row"><label><input type="checkbox" id="consent"> <?=rh($rt['consent'])?></label></div>
+    <div id="buyer" class="buyer-contact-fields" hidden><div><label><?=rh($rt['name'])?></label><input id="name" autocomplete="name"></div><div><label><?=rh($rt['phone'])?></label><input id="phone" autocomplete="tel"></div></div>
+    <div class="scanner-submit-row"><button id="sell" type="button" class="scanner-submit"><?=rh($rt['sell'])?></button></div>
+    <div id="msg" class="msg" role="status" aria-live="polite"><?=rh($rt['waiting'])?></div>
   </div>
-  <button id="sell" type="button"><?=rh($rt['sell'])?></button>
-  <div id="msg" class="msg" role="status" aria-live="polite"><?=rh($rt['waiting'])?></div>
 <?php endif;?>
 </section>
 </section>
