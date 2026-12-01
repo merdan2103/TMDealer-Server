@@ -152,11 +152,3 @@ body{background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),lin
 .workspace-main>.topbar{margin-left:0}
 .workspace-main>main{margin-left:0}
 @media(max-width:680px){.workspace-main{margin-left:0}.workspace-main>.topbar{margin-left:0}.workspace-main>main{margin-left:0}}
-
-/* Retail Seller statistic captions: move labels right and down inside each card. */
-.workspace-content .seller-stats .card > .stat-label{
- position:relative;
- left:22px;
- top:12px;
- display:block;
-}
