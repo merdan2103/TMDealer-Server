@@ -487,7 +487,7 @@ $workspaceLang = $lang;
             <label><?=account_h($t['phone'])?></label><input name="phone" type="tel" maxlength="40" value="<?=account_h($user['phone'])?>">
             <button class="button" type="submit"><?=account_h($t['save_profile'])?></button>
         </form>
-        <form class="application-form" method="POST" action="/account">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="change_password">
             <h3><?=account_h($t['change_password'])?></h3>
             <label><?=account_h($t['current_password'])?></label><input type="password" name="current_password" autocomplete="current-password" required>
@@ -495,12 +495,12 @@ $workspaceLang = $lang;
             <label><?=account_h($t['confirm_password'])?></label><input type="password" name="confirm_password" minlength="12" autocomplete="new-password" required>
             <button class="button" type="submit"><?=account_h($t['change_password'])?></button>
         </form>
-        <form class="application-form" method="POST" action="/account">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="request_email_change">
             <h3><?=account_h($t['email'])?></h3><label><?=account_h($t['new_email'])?></label><input type="email" name="new_email" required autocomplete="email">
             <button class="button" type="submit"><?=account_h($t['request_email'])?></button>
         </form>
-        <form class="application-form" method="POST" action="/account">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="confirm_email_change">
             <label><?=account_h($t['email_code'])?></label><input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
             <button class="button" type="submit"><?=account_h($t['confirm_email'])?></button>
