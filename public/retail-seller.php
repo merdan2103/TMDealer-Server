@@ -28,11 +28,31 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&($_POST['action']??'')==='select'){
     header('Location: /retail-seller',true,303);exit;
 }
 $csrf=tm_csrf_token();
+$sellerSales = [];
+$sellerSaleCount = 0;
+$sellerTodayCount = 0;
+if ($active) {
+    try {
+        $st = $db->prepare("SELECT COUNT(*) FROM product_sales WHERE seller_profile_id=:pid");
+        $st->execute(['pid'=>$active]);
+        $sellerSaleCount = (int)$st->fetchColumn();
+        $st = $db->prepare("SELECT COUNT(*) FROM product_sales WHERE seller_profile_id=:pid AND DATE(sold_at)=CURDATE()");
+        $st->execute(['pid'=>$active]);
+        $sellerTodayCount = (int)$st->fetchColumn();
+        $st = $db->prepare("SELECT ps.sold_at,ps.buyer_name,ps.buyer_phone,p.product_name,p.model,pc.code_value FROM product_sales ps JOIN products p ON p.id=ps.product_id JOIN product_codes pc ON pc.id=ps.product_code_id WHERE ps.seller_profile_id=:pid ORDER BY ps.sold_at DESC,ps.id DESC LIMIT 100");
+        $st->execute(['pid'=>$active]);
+        $sellerSales = $st->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('TMDealer retail seller history: '.$e->getMessage());
+    }
+}
+
 function rh($v){return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 $workspaceTitle=$rt['title'];
 $workspaceActive='overview';
 $workspaceCustomNav = [
  ['key'=>'overview','href'=>'/retail-seller#overview','label'=>['en'=>'Dashboard','ru'=>'Панель управления','tk'=>'Dolandyryş paneli'],'icon'=>'▦'],
+ ['key'=>'sales-history','href'=>'/retail-seller#sales-history','label'=>['en'=>'Sales History','ru'=>'История продаж','tk'=>'Satuw taryhy'],'icon'=>'◷'],
  ['key'=>'retail','href'=>'/retail-seller#retail-tools','label'=>['en'=>'Register a Sale','ru'=>'Регистрация продажи','tk'=>'Satuwy bellige almak'],'icon'=>'▣'],
  ['key'=>'profiles','href'=>'/account#business-profiles','label'=>['en'=>'Business Profiles','ru'=>'Бизнес-профили','tk'=>'Iş profilleri'],'icon'=>'▧'],
  ['key'=>'account','href'=>'/account#account-settings','label'=>['en'=>'Account Settings','ru'=>'Настройки аккаунта','tk'=>'Hasap sazlamalary'],'icon'=>'⚙'],
@@ -67,7 +87,7 @@ $workspaceLang=$lang;
 </head>
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <style>
-.workspace-view{display:none}.workspace-view.is-active{display:block}.seller-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.seller-overview-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:24px;box-shadow:0 5px 18px #19385a08}.seller-overview-card h2{font-size:18px;margin:12px 0 8px}.seller-overview-card p{color:#64748b;min-height:60px}.seller-card-icon{width:42px;height:42px;display:grid;place-items:center;background:#eaf4fb;border-radius:12px;color:#175cd3;font-size:21px}.seller-primary-action,.seller-secondary-action{display:inline-block;margin-top:8px;padding:11px 14px;border-radius:9px;text-decoration:none;font-weight:700}.seller-primary-action{background:#175cd3;color:#fff}.seller-secondary-action{border:1px solid #d5deea;color:#175cd3}.seller-section-heading{margin-bottom:18px}.seller-section-heading h1{margin:0 0 6px}.seller-section-heading p{color:#64748b;margin:0}@media(max-width:850px){.seller-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.seller-overview-grid{grid-template-columns:1fr}}
+.workspace-view{display:none}.workspace-view.is-active{display:block}.seller-history-panel{overflow-x:auto}.seller-history-table{overflow-x:auto}.seller-history-table table{width:100%;border-collapse:collapse;font-size:13px}.seller-history-table th,.seller-history-table td{text-align:left;padding:11px 9px;border-bottom:1px solid #e8edf3;white-space:nowrap}.seller-history-table small{display:block;color:#64748b}.seller-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.seller-overview-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:24px;box-shadow:0 5px 18px #19385a08}.seller-overview-card h2{font-size:18px;margin:12px 0 8px}.seller-overview-card p{color:#64748b;min-height:60px}.seller-card-icon{width:42px;height:42px;display:grid;place-items:center;background:#eaf4fb;border-radius:12px;color:#175cd3;font-size:21px}.seller-primary-action,.seller-secondary-action{display:inline-block;margin-top:8px;padding:11px 14px;border-radius:9px;text-decoration:none;font-weight:700}.seller-primary-action{background:#175cd3;color:#fff}.seller-secondary-action{border:1px solid #d5deea;color:#175cd3}.seller-section-heading{margin-bottom:18px}.seller-section-heading h1{margin:0 0 6px}.seller-section-heading p{color:#64748b;margin:0}@media(max-width:850px){.seller-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.seller-overview-grid{grid-template-columns:1fr}}
 </style>
 <section class="workspace-view is-active" id="overview">
 <section class="workspace-hero">
@@ -75,10 +95,21 @@ $workspaceLang=$lang;
 </section>
 
 <div class="seller-overview-grid">
+ <article class="seller-overview-card"><div class="seller-card-icon">▤</div><h2><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?></h2><strong><?= (int)$sellerSaleCount ?></strong><p><?=rh($lang==='ru'?'Зарегистрировано этим профилем':($lang==='tk'?'Bu profil tarapyndan bellige alyndy':'Registered by this profile'))?></p><a class="seller-secondary-action" href="#sales-history"><?=rh($lang==='ru'?'Открыть историю':($lang==='tk'?'Taryhy aç':'Open history'))?> →</a></article>
+ <article class="seller-overview-card"><div class="seller-card-icon">◷</div><h2><?=rh($lang==='ru'?'Продажи сегодня':($lang==='tk'?'Şu günki satuwlar':'Sales today'))?></h2><strong><?= (int)$sellerTodayCount ?></strong><p><?=rh($lang==='ru'?'За текущий календарный день':($lang==='tk'?'Şu senenama güni üçin':'For the current calendar day'))?></p></article>
  <article class="seller-overview-card"><div class="seller-card-icon">▣</div><h2><?=rh($lang==='ru'?'Регистрация продаж':($lang==='tk'?'Satuwy bellige almak':'Sales registration'))?></h2><p><?=rh($lang==='ru'?'Сканируйте QR-код товара и зарегистрируйте продажу покупателю.':($lang==='tk'?'Harydyň QR koduny skanirläň we alyja satuwy bellige alyň.':'Scan a product QR code and register the sale to the buyer.'))?></p><a class="seller-primary-action" href="#retail-tools" data-workspace-view><?=rh($lang==='ru'?'Открыть сканер':($lang==='tk'?'Skaneri açmak':'Open scanner'))?> →</a></article>
  <article class="seller-overview-card"><div class="seller-card-icon">▧</div><h2><?=rh($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business profiles'))?></h2><p><?=rh($lang==='ru'?'Просмотр заявок и выбор активного подтверждённого профиля.':($lang==='tk'?'Arzalary görmek we işjeň tassyklanan profili saýlamak.':'Review applications and choose the active approved profile.'))?></p><a class="seller-secondary-action" href="/account#business-profiles"><?=rh($lang==='ru'?'Управление профилями':($lang==='tk'?'Profilleri dolandyrmak':'Manage profiles'))?> →</a></article>
  <article class="seller-overview-card"><div class="seller-card-icon">⚙</div><h2><?=rh($lang==='ru'?'Настройки аккаунта':($lang==='tk'?'Hasap sazlamalary':'Account settings'))?></h2><p><?=rh($lang==='ru'?'Изменение личных данных, пароля и электронной почты.':($lang==='tk'?'Şahsy maglumatlary, paroly we elektron poçtany üýtgetmek.':'Update your personal details, password and email address.'))?></p><a class="seller-secondary-action" href="/account#account-settings"><?=rh($lang==='ru'?'Открыть настройки':($lang==='tk'?'Sazlamalary açmak':'Open settings'))?> →</a></article>
 </div></section>
+<section class="workspace-view" id="sales-history">
+ <div class="seller-section-heading"><h1><?=rh($lang==='ru'?'История продаж':($lang==='tk'?'Satuw taryhy':'Sales History'))?></h1><p><?=rh($lang==='ru'?'Продажи, зарегистрированные активным бизнес-профилем.':($lang==='tk'?'Işjeň iş profili tarapyndan bellige alnan satuwlar.':'Sales registered by the active business profile.'))?></p></div>
+ <section class="retail-panel seller-history-panel">
+ <?php if(!$active): ?><p class="retail-empty"><?=rh($rt['no_profile'])?></p>
+ <?php elseif(!$sellerSales): ?><p><?=rh($lang==='ru'?'Продаж пока нет.':($lang==='tk'?'Entäk satuw ýok.':'No sales registered yet.'))?></p>
+ <?php else: ?><div class="seller-history-table"><table><thead><tr><th><?=rh($lang==='ru'?'Товар':($lang==='tk'?'Haryt':'Product'))?></th><th>QR</th><th><?=rh($lang==='ru'?'Покупатель':($lang==='tk'?'Alyjy':'Buyer'))?></th><th><?=rh($lang==='ru'?'Дата продажи':($lang==='tk'?'Satuw senesi':'Sale date'))?></th></tr></thead><tbody><?php foreach($sellerSales as $sale): ?><tr><td><?=rh($sale['product_name'])?><?php if($sale['model']): ?><small><?=rh($sale['model'])?></small><?php endif;?></td><td><?=rh($sale['code_value'])?></td><td><?=rh(trim(($sale['buyer_name']??'').' '.($sale['buyer_phone']??''))?:'—')?></td><td><?=rh($sale['sold_at'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif;?>
+ </section>
+</section>
+
 <section class="workspace-view" id="retail-tools">
 <div class="seller-section-heading"><h1><?=rh($lang==='ru'?'Регистрация продажи':($lang==='tk'?'Satuwy bellige almak':'Register a sale'))?></h1><p><?=rh($rt['subtitle'])?></p></div>
 <section class="retail-panel">
