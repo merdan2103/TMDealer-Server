@@ -676,12 +676,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset
                 (string)$target['full_name'],
                 $url
             );
+
+            audit($pdo, $adminId, 'admin_password_reset_email_sent', 'user', $targetId, null, [
+                'delivery' => 'sent',
+                'email' => (string)$target['email'],
+                'expires_in_minutes' => 30
+            ]);
+
             $ok = 'Ссылка восстановления отправлена на ' . $target['email'];
         } catch (Throwable $mailError) {
             $del = $pdo->prepare(
                 "DELETE FROM password_resets WHERE user_id=:id AND token_hash=:hash"
             );
             $del->execute(['id' => $targetId, 'hash' => $hash]);
+
+            try {
+                audit($pdo, $adminId, 'admin_password_reset_email_failed', 'user', $targetId, null, [
+                    'delivery' => 'failed',
+                    'email' => (string)$target['email']
+                ]);
+            } catch (Throwable $auditError) {
+                error_log('TMDealer admin reset audit failure: ' . $auditError->getMessage());
+            }
+
             error_log('TMDealer admin reset email: ' . $mailError->getMessage());
             throw new RuntimeException('Не удалось отправить письмо. Токен аннулирован.');
         }
