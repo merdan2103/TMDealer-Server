@@ -4,6 +4,13 @@ require_once '/var/www/tmdealer/app/auth.php';
 tm_start_session();
 $u=tm_current_user();
 if(!$u){header('Location: /login?return=%2Fretail-seller');exit;}
+$lang=$_SESSION['lang']??'en';
+if(!in_array($lang,['en','ru','tk'],true))$lang='en';
+if(isset($_GET['lang'])&&in_array((string)$_GET['lang'],['en','ru','tk'],true)){$_SESSION['lang']=(string)$_GET['lang'];header('Location: /retail-seller',true,303);exit;}
+$rt=[
+'en'=>['title'=>'Retail Seller workspace','heading'=>'Retail Seller Dashboard','subtitle'=>'Scan product QR codes and register sales','role'=>'Retail Seller','status'=>'Approved business profile','eyebrow'=>'TMDEALER · PRODUCT AUTHENTICITY','active'=>'Active profile','qr'=>'Product QR code','placeholder'=>'Enter or scan a code','camera'=>'Start camera','stop'=>'Stop','consent'=>'The buyer agrees to leave contact details','name'=>'Buyer name','phone'=>'Phone','sell'=>'Sold — register sale','waiting'=>'Waiting for QR code.','empty'=>'No approved Retail Seller profile. Submit an application in Business Profiles.','account'=>'Open business profiles'],
+'ru'=>['title'=>'Кабинет продавца','heading'=>'Кабинет розничного продавца','subtitle'=>'Сканирование QR-кодов товаров и регистрация продаж','role'=>'Розничный продавец','status'=>'Бизнес-профиль подтверждён','eyebrow'=>'TMDEALER · ПОДЛИННОСТЬ ТОВАРОВ','active'=>'Активный профиль','qr'=>'QR-код товара','placeholder'=>'Введите или отсканируйте код','camera'=>'Включить камеру','stop'=>'Остановить','consent'=>'Покупатель согласен оставить контакты','name'=>'Имя покупателя','phone'=>'Телефон','sell'=>'Продано — зарегистрировать продажу','waiting'=>'Ожидание QR-кода.','empty'=>'Нет одобренного профиля Retail Seller. Подайте заявку в разделе «Бизнес-профили».','account'=>'Открыть бизнес-профили'],
+'tk'=>['title'=>'Bölek satujy paneli','heading'=>'Bölek satujynyň paneli','subtitle'=>'Harytlaryň QR kodlaryny skanirlemek we satuwy bellige almak','role'=>'Bölek satujy','status'=>'Iş profili tassyklandy','eyebrow'=>'TMDEALER · HARYTLARYŇ HAKYKYLYGY','active'=>'Işjeň profil','qr'=>'Harydyň QR kody','placeholder'=>'Kody giriziň ýa-da skanirläň','camera'=>'Kamerany açmak','stop'=>'Duruzmak','consent'=>'Alyjy aragatnaşyk maglumatlaryny bermäge razy','name'=>'Alyjynyň ady','phone'=>'Telefon','sell'=>'Satylan — satuwy bellige al','waiting'=>'QR koduna garaşylýar.','empty'=>'Tassyklanan Retail Seller profili ýok. «Iş profilleri» bölüminde arza beriň.','account'=>'Iş profillerini aç']][$lang];
 if(($u['role']??'')!=='user'){http_response_code(403);exit('Buyer account required');}
 $db=tm_db();
 $q=$db->prepare("SELECT id,company_name FROM business_profiles WHERE user_id=:u AND profile_type='retail_seller' AND status='approved' ORDER BY is_default DESC,id");
@@ -22,17 +29,19 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&($_POST['action']??'')==='select'){
 }
 $csrf=tm_csrf_token();
 function rh($v){return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
-$workspaceTitle='Retail Seller workspace';
+$workspaceTitle=$rt['title'];
 $workspaceActive='retail';
 $workspaceUser=$u;
 $workspaceHasRetailSeller=true;
+$workspaceHasBusinessProfiles=true;
+$workspaceLang=$lang;
 ?>
 <!doctype html>
-<html lang="ru">
+<html lang="<?=rh($lang)?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Retail Seller — TMDealer</title>
+<title><?=rh($rt['title'])?> — TMDealer</title>
 <link rel="stylesheet" href="/assets/role-workspace.css">
 <style>
 .retail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:22px}
@@ -50,36 +59,36 @@ $workspaceHasRetailSeller=true;
 </style>
 </head>
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
-<section class="retail-heading">
-  <div><h1>Кабинет продавца</h1><p>Сканирование QR-кодов и регистрация продаж</p></div>
+<section class="workspace-hero">
+  <div><div class="workspace-hero-eyebrow"><span style="color:#16a765">●</span> <?=rh($rt['eyebrow'])?></div><h1><?=rh($rt['heading'])?>, <?=rh($u['full_name'])?>!</h1><p><?=rh($rt['subtitle'])?></p><div class="workspace-hero-badges"><span class="workspace-role-badge"><?=rh($rt['role'])?></span><span class="workspace-status-badge"><?=rh($rt['status'])?></span></div></div>
 </section>
 <section class="retail-panel">
 <?php if(!$profiles):?>
-  <p class="retail-empty">Нет одобренного профиля Retail Seller. Подайте заявку в разделе аккаунта.</p>
-  <a href="/account">Перейти к аккаунту</a>
+  <p class="retail-empty"><?=rh($rt['empty'])?></p>
+  <a href="/account#business-profiles"><?=rh($rt['account'])?></a>
 <?php else:?>
   <form method="post">
     <input type="hidden" name="csrf_token" value="<?=rh($csrf)?>">
     <input type="hidden" name="action" value="select">
-    <label>Активный профиль</label>
+    <label><?=rh($rt['active'])?></label>
     <select name="profile_id" onchange="this.form.submit()">
       <?php foreach($profiles as $p):?>
         <option value="<?=$p['id']?>" <?=$active===(int)$p['id']?'selected':''?>><?=rh($p['company_name'])?></option>
       <?php endforeach;?>
     </select>
   </form>
-  <label for="code">QR-код товара</label>
-  <input id="code" placeholder="Введите или отсканируйте код" autocomplete="off">
-  <button id="start" type="button">Включить камеру</button>
-  <button id="stop" type="button">Остановить</button>
+  <label for="code"><?=rh($rt['qr'])?></label>
+  <input id="code" placeholder="<?=rh($rt['placeholder'])?>" autocomplete="off">
+  <button id="start" type="button"><?=rh($rt['camera'])?></button>
+  <button id="stop" type="button"><?=rh($rt['stop'])?></button>
   <video id="video" playsinline hidden></video>
-  <label><input type="checkbox" id="consent"> Покупатель согласен оставить контакты</label>
+  <label><input type="checkbox" id="consent"> <?=rh($rt['consent'])?></label>
   <div id="buyer" hidden>
-    <label>Имя покупателя</label><input id="name" autocomplete="name">
-    <label>Телефон</label><input id="phone" autocomplete="tel">
+    <label><?=rh($rt['name'])?></label><input id="name" autocomplete="name">
+    <label><?=rh($rt['phone'])?></label><input id="phone" autocomplete="tel">
   </div>
-  <button id="sell" type="button">Продано — зарегистрировать продажу</button>
-  <div id="msg" class="msg" role="status" aria-live="polite">Ожидание QR-кода.</div>
+  <button id="sell" type="button"><?=rh($rt['sell'])?></button>
+  <div id="msg" class="msg" role="status" aria-live="polite"><?=rh($rt['waiting'])?></div>
 <?php endif;?>
 </section>
 <script>
