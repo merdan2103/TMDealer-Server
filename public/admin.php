@@ -849,8 +849,6 @@ $queries = [
     'products_pending' => "SELECT COUNT(*) FROM products WHERE status='pending'",
     'products_draft' => "SELECT COUNT(*) FROM products WHERE status='draft'",
     'qr_total' => "SELECT COUNT(*) FROM product_codes WHERE code_type='QR'",
-    'scans_total' => "SELECT COUNT(*) FROM scan_history",
-    'scans_today' => "SELECT COUNT(*) FROM scan_history WHERE scanned_at >= CURDATE()",
     'categories_total' => "SELECT COUNT(*) FROM categories",
     'registrations_today' => "SELECT COUNT(*) FROM users WHERE created_at >= CURDATE()",
     'registrations_week' => "SELECT COUNT(*) FROM users WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)",
@@ -1484,8 +1482,6 @@ th{color:#64748b;background:#f8fafc;white-space:nowrap}
 <div class="stat"><div class="label">Опубликованные товары</div><div class="number"><?=number_format($stats['products_published'])?></div></div>
 <div class="stat"><div class="label">Товары на рассмотрении</div><div class="number"><?=number_format($stats['products_pending'])?></div></div>
 <div class="stat"><div class="label">QR-коды</div><div class="number"><?=number_format($stats['qr_total'])?></div></div>
-<div class="stat"><div class="label">Всего сканирований</div><div class="number"><?=number_format($stats['scans_total'])?></div></div>
-<div class="stat"><div class="label">Сканирований сегодня</div><div class="number"><?=number_format($stats['scans_today'])?></div></div>
 <div class="stat"><div class="label">Категории товаров</div><div class="number"><?=number_format($stats['categories_total'])?></div></div>
 </div>
 

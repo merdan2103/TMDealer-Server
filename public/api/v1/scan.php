@@ -87,20 +87,6 @@ try {
         $product['primary_image_url'] = $product['image_urls'][0] ?? null;
     }
 
-    $stmt = $db->prepare(
-        "INSERT INTO scan_history
-            (user_id, product_id, code_value, result)
-         VALUES
-            (:user_id, :product_id, :code_value, :result)"
-    );
-
-    $stmt->execute([
-        'user_id' => $user['id'],
-        'product_id' => $productId,
-        'code_value' => $code,
-        'result' => $found ? 'found' : 'not_found'
-    ]);
-
     if (!$found) {
         api_json_response(404, [
             'success' => false,
