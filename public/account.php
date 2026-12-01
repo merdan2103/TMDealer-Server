@@ -571,6 +571,40 @@ $workspaceLang = $lang;
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <style>
 .workspace-view{display:none}.workspace-view.is-active{display:block}.buyer-history-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.buyer-history-heading p{color:#64748b}.buyer-history-table{overflow-x:auto}.buyer-history-table table{width:100%;border-collapse:collapse;font-size:13px}.buyer-history-table th,.buyer-history-table td{text-align:left;padding:10px 8px;border-bottom:1px solid #e8edf3;white-space:nowrap}.buyer-history-table small{display:block;color:#64748b}.buyer-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}.buyer-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:22px;box-shadow:0 5px 18px #19385a08}.buyer-card h2{font-size:17px;margin:0 0 12px}.buyer-card strong{font-size:22px}.buyer-card p{color:#64748b;font-size:13px}.buyer-actions{display:flex;flex-direction:column;gap:10px}.buyer-action{padding:11px 13px;border:1px solid #e5eaf2;border-radius:10px;text-decoration:none;color:#175cd3;font-weight:650}.workspace-content .workspace-view>.manufacturer-section,.workspace-content .workspace-view>.account-section{margin:0}.workspace-content .workspace-view>h1{margin-top:0}@media(max-width:850px){.buyer-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.buyer-overview-grid,.buyer-history-grid{grid-template-columns:1fr}}
+
+/* Buyer workspace visual refresh */
+.workspace-content{padding-top:34px}
+.workspace-content .workspace-hero{position:relative;min-height:230px;padding:38px 42px;border:0;border-radius:26px;background:radial-gradient(circle at 88% 18%,rgba(255,255,255,.72),transparent 25%),linear-gradient(115deg,#102f56 0%,#175cd3 58%,#2b8a9e 100%);box-shadow:0 18px 42px rgba(18,55,98,.16);color:#fff}
+.workspace-content .workspace-hero:after{content:"";position:absolute;right:7%;bottom:-70px;width:230px;height:230px;border:1px solid rgba(255,255,255,.18);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 58px rgba(255,255,255,.035)}
+.workspace-content .workspace-hero h1{position:relative;z-index:1;margin:13px 0 10px;color:#fff;font-size:clamp(30px,3.3vw,42px);letter-spacing:-1.2px}
+.workspace-content .workspace-hero p,.workspace-content .workspace-hero-eyebrow{position:relative;z-index:1;color:rgba(255,255,255,.78)}
+.workspace-content .workspace-hero-eyebrow{font-size:11px;letter-spacing:1.8px}
+.workspace-content .workspace-hero-badges{position:relative;z-index:1}
+.workspace-content .workspace-role-badge{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.28);color:#fff}
+.workspace-content .workspace-status-badge{background:#e8fff3;border-color:#c3f1d8;color:#087443}
+.buyer-overview-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:24px}
+.buyer-card{position:relative;min-width:0;padding:24px;border:1px solid #e4eaf2;border-radius:20px;background:linear-gradient(155deg,#fff 0%,#f9fbfe 100%);box-shadow:0 8px 26px rgba(22,48,80,.055);transition:transform .18s ease,box-shadow .18s ease}
+.buyer-card:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(22,48,80,.10)}
+.buyer-card h2{color:#5d718a;font-size:12px;font-weight:800;letter-spacing:.65px;text-transform:uppercase;margin:0 0 15px}
+.buyer-card strong{display:block;color:#16385f;font-size:clamp(21px,2vw,27px);line-height:1.25;overflow-wrap:anywhere;letter-spacing:-.5px}
+.buyer-card p{margin:12px 0 0;color:#718198;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.buyer-card:nth-child(2),.buyer-card:nth-child(3){background:linear-gradient(145deg,#fff,#f0f7ff)}
+.buyer-card:nth-child(2) strong,.buyer-card:nth-child(3) strong{font-size:38px;color:#175cd3}
+.buyer-card.buyer-actions{grid-column:span 2;background:#fff}
+.buyer-actions h2{margin-bottom:16px}
+.buyer-action{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid #e7edf5;border-radius:12px;background:#fbfdff;color:#244b78;font-size:14px;transition:all .16s ease}
+.buyer-action:hover{border-color:#b9d4f4;background:#eef6ff;transform:translateX(2px)}
+.buyer-history-heading{margin:4px 0 22px}
+.buyer-history-heading h1{margin:0 0 8px}
+.buyer-history-heading p{margin:0;color:#718198}
+.buyer-history-grid{gap:20px}
+.buyer-history-grid .buyer-card{padding:25px;min-height:180px}
+.buyer-history-grid .buyer-card h2{font-size:16px;letter-spacing:0;text-transform:none;color:#183a60}
+.buyer-history-table th{color:#718198;font-size:11px;text-transform:uppercase;letter-spacing:.55px;background:#f7f9fc}
+.buyer-history-table td{color:#344a63}
+.workspace-content .workspace-view>.manufacturer-section,.workspace-content .workspace-view>.account-section{border:1px solid #e4eaf2;border-radius:20px;box-shadow:0 8px 26px rgba(22,48,80,.055);padding:28px;background:#fff}
+@media(max-width:1050px){.buyer-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.workspace-content .workspace-hero{padding:26px 22px;border-radius:19px}.buyer-overview-grid,.buyer-history-grid{grid-template-columns:1fr}.buyer-card.buyer-actions{grid-column:auto}.buyer-card{padding:20px}}
 </style>
 <section class="workspace-view is-active" id="overview"><section class="workspace-hero">
  <div><div class="workspace-hero-eyebrow">TMDEALER · ACCOUNT</div>
