@@ -12,7 +12,8 @@ if (isset($_GET['lang'])) {
         $_SESSION['lang'] = $requestedLang;
     }
 
-    header('Location: /account');
+    $view = preg_replace('/[^a-z0-9-]/i', '', (string)($_GET['view'] ?? ''));
+    header('Location: /account' . ($view !== '' ? '#' . $view : ''));
     exit;
 }
 
@@ -23,12 +24,37 @@ if (!in_array($lang, ['en', 'ru', 'tk'], true)) {
 }
 
 $user = tm_require_login();
+$businessPdo = tm_db();
+
+// Buyer dashboard activity: data is scoped to the signed-in user.
+$buyerPurchases = [];
+$buyerScans = [];
+$buyerPurchaseCount = 0;
+$buyerScanCount = 0;
+if (($user['role'] ?? '') === 'user') {
+    try {
+        $st = $businessPdo->prepare("SELECT COUNT(*) FROM product_purchases WHERE user_id=:uid");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerPurchaseCount = (int)$st->fetchColumn();
+        $st = $businessPdo->prepare("SELECT COUNT(*) FROM scan_history WHERE user_id=:uid");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerScanCount = (int)$st->fetchColumn();
+        $st = $businessPdo->prepare("SELECT pp.purchased_at,p.product_name,p.model,m.company_name AS manufacturer_name,c.category_name,pc.code_value FROM product_purchases pp JOIN products p ON p.id=pp.product_id JOIN product_codes pc ON pc.id=pp.product_code_id LEFT JOIN manufacturers m ON m.id=p.manufacturer_id LEFT JOIN categories c ON c.id=p.category_id WHERE pp.user_id=:uid ORDER BY pp.purchased_at DESC,pp.id DESC LIMIT 50");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerPurchases = $st->fetchAll(PDO::FETCH_ASSOC);
+        $st = $businessPdo->prepare("SELECT sh.code_value,sh.result,sh.scanned_at,p.product_name,p.model,m.company_name AS manufacturer_name FROM scan_history sh LEFT JOIN products p ON p.id=sh.product_id LEFT JOIN manufacturers m ON m.id=p.manufacturer_id WHERE sh.user_id=:uid ORDER BY sh.scanned_at DESC,sh.id DESC LIMIT 50");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerScans = $st->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('TMDealer buyer dashboard history: '.$e->getMessage());
+    }
+}
+
 
 
 // Business profile applications and per-session profile selection.
 $businessNotice = '';
 $businessError = '';
-$businessPdo = tm_db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['apply_business_profile','select_business_profile'], true)) {
     if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
         $businessError = 'Недействительный CSRF-токен. Обновите страницу.';
@@ -335,12 +361,22 @@ function account_value(mixed $value, string $fallback): string
     return account_h(($value === null || $value === '') ? $fallback : $value);
 }
 $workspaceTitle = $t['title'];
-$workspaceActive = 'account';
+$workspaceActive = 'overview';
+$workspaceCustomNav = [
+ ['key'=>'overview','href'=>'/account#overview','label'=>['en'=>'Dashboard','ru'=>'Панель управления','tk'=>'Dolandyryş paneli'],'icon'=>'▦'],
+ ['key'=>'account','href'=>'/account#account-settings','label'=>['en'=>'Account Settings','ru'=>'Настройки аккаунта','tk'=>'Hasap sazlamalary'],'icon'=>'⚙'],
+ ['key'=>'profiles','href'=>'/account#business-profiles','label'=>['en'=>'Business Profiles','ru'=>'Бизнес-профили','tk'=>'Iş profilleri'],'icon'=>'▧'],
+];
+if (($user['role'] ?? '') === 'user') { array_splice($workspaceCustomNav, 1, 0, [[ 'key'=>'history','href'=>'/account#activity-history','label'=>['en'=>'History','ru'=>'История','tk'=>'Taryh'],'icon'=>'◷' ]]); }
 $workspaceUser = $user;
 $workspaceHasRetailSeller = false;
 $wsRetailCheck = $businessPdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
 $wsRetailCheck->execute(['uid'=>(int)$user['id']]);
 $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
+if ($workspaceHasRetailSeller) {
+    $retailNav = [[ 'key'=>'retail-seller','href'=>'/retail-seller#overview','label'=>['en'=>'Retail Seller','ru'=>'Розничный продавец','tk'=>'Bölek satujy'],'icon'=>'▣' ]];
+    array_splice($workspaceCustomNav, 1, 0, $retailNav);
+}
 $workspaceHasBusinessProfiles = true;
 $workspaceLang = $lang;
 ?>
@@ -352,243 +388,76 @@ $workspaceLang = $lang;
     <title><?= account_h($t['title']) ?> - TMDealer</title>
     <link rel="stylesheet" href="/assets/role-workspace.css">
 
-    <style>
-        * { box-sizing: border-box; }
-
-        body {
-            margin: 0;
-            padding: 30px 15px;
-            min-height: 100vh;
-            background: #f3f6fa;
-            font-family: Arial, sans-serif;
-            color: #1d2939;
-        }
-
-        .container {
-            max-width: 650px;
-            margin: 40px auto;
-            padding: 30px;
-            background: white;
-            border-radius: 14px;
-            box-shadow: 0 8px 30px rgba(0,0,0,.07);
-        }
-
-        h1 { margin-top: 0; }
-        .subtitle { color: #667085; }
-
-        .language {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            margin-bottom: 25px;
-        }
-
-        .language a {
-            padding: 7px 11px;
-            border-radius: 6px;
-            text-decoration: none;
-            color: #475467;
-            background: #f2f4f7;
-            font-size: 13px;
-        }
-
-        .language a.active {
-            background: #175cd3;
-            color: white;
-        }
-
-        .profile {
-            margin-top: 25px;
-            border-top: 1px solid #eaecf0;
-        }
-
-        .item {
-            display: flex;
-            justify-content: space-between;
-            gap: 15px;
-            padding: 15px 0;
-            border-bottom: 1px solid #eaecf0;
-        }
-
-        .item strong { color: #475467; }
-        .value { text-align: right; overflow-wrap: anywhere; }
-
-        .actions {
-            display: flex;
-            gap: 12px;
-            margin-top: 25px;
-            flex-wrap: wrap;
-        }
-
-        .button {
-            display: inline-block;
-            padding: 12px 20px;
-            border: 0;
-            border-radius: 7px;
-            background: #175cd3;
-            color: white;
-            text-decoration: none;
-            font-size: 14px;
-            cursor: pointer;
-        }
-
-
-        .manufacturer-section {
-            margin-top: 30px;
-            padding-top: 24px;
-            border-top: 1px solid #eaecf0;
-        }
-
-        .manufacturer-section h2 {
-            margin: 0 0 16px;
-            font-size: 20px;
-        }
-
-        .application-message {
-            margin: 15px 0;
-            padding: 13px 15px;
-            border-radius: 7px;
-            background: #eff8ff;
-            color: #175cd3;
-            line-height: 1.5;
-        }
-
-        .application-error {
-            background: #fef3f2;
-            color: #b42318;
-        }
-
-        .application-success {
-            background: #ecfdf3;
-            color: #027a48;
-        }
-
-        .application-form {
-            margin-top: 18px;
-        }
-
-        .application-form label {
-            display: block;
-            margin: 14px 0 6px;
-            font-size: 14px;
-            font-weight: 600;
-            color: #344054;
-        }
-
-        .application-form input,
-        .application-form textarea {
-            width: 100%;
-            padding: 11px 12px;
-            border: 1px solid #d0d5dd;
-            border-radius: 7px;
-            font: inherit;
-            color: #1d2939;
-        }
-
-        .application-form textarea {
-            min-height: 80px;
-            resize: vertical;
-        }
-
-        .application-form input:focus,
-        .application-form textarea:focus {
-            outline: none;
-            border-color: #175cd3;
-            box-shadow: 0 0 0 3px rgba(23,92,211,.12);
-        }
-
-        .application-form .button {
-            margin-top: 20px;
-        }
-
-        .application-details {
-            margin-top: 15px;
-            border-top: 1px solid #eaecf0;
-        }
-
-        .application-details .item:last-child {
-            border-bottom: 0;
-        }
-
-        .application-toggle {
-            margin-top: 18px;
-        }
-
-        .application-toggle summary {
-            list-style: none;
-            width: fit-content;
-        }
-
-        .application-toggle summary::-webkit-details-marker {
-            display: none;
-        }
-
-        .required-mark {
-            color: #d92d20;
-        }
-
-        .logout { background: #d92d20; }
-
-        @media(max-width: 480px) {
-            .container { padding: 22px; }
-            .item { flex-direction: column; gap: 5px; }
-            .value { text-align: left; }
-        }
-    </style>
+    
+<link rel="stylesheet" href="/assets/role-dashboard.css">
 </head>
 
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
-<div class="container">
 
-    <h1><?= account_h($t['title']) ?></h1>
-    <p class="subtitle"><?= account_h($t['subtitle']) ?></p>
+<section class="workspace-view is-active" id="overview">
+<div class="dashboard-hero">
+ <div class="hero-copy">
+  <span class="hero-eyebrow"><span class="hero-dot"></span> <?= $lang==='ru'?'TMDEALER · ПОДЛИННОСТЬ ТОВАРОВ':($lang==='tk'?'TMDEALER · HARYTLARYŇ HAKYKYLYGY':'TMDEALER · PRODUCT AUTHENTICITY') ?></span>
+  <h1><?= $lang==='ru'?'Добро пожаловать':($lang==='tk'?'Hoş geldiňiz':'Welcome') ?>, <?=account_h($user['full_name'])?>!</h1>
+  <p><?= $lang==='ru'?'Ваш личный кабинет покупателя':($lang==='tk'?'Siziň alyjy şahsy otagyňyz':'Your personal buyer workspace') ?></p>
+  <div class="hero-foot"><span class="hero-role"><?= $lang==='ru'?'Покупатель':($lang==='tk'?'Alyjy':'Buyer') ?></span><span class="hero-status"><i></i> <?=account_h($status)?></span><span class="hero-caption"><?= $lang==='ru'?'Проверяйте подлинность и сохраняйте историю покупок':($lang==='tk'?'Hakykylygy barlaň we satyn alyş taryhyny saklaň':'Verify products and keep track of your purchases') ?></span></div>
+ </div>
+ <div class="dashboard-scene" aria-hidden="true">
+  <img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high">
+ </div>
+</div>
+<div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор аккаунта':($lang==='tk'?'Hasaba syn':'Account overview') ?></h2></div>
+<?php if (($user['role'] ?? '') === 'user'): ?>
+<div class="cards buyer-stats">
+ <div class="card"><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?><strong><?= (int)$buyerPurchaseCount ?></strong></div>
+ <div class="card"><?= $lang==='ru'?'Проверки товаров':($lang==='tk'?'Haryt barlaglary':'Product checks') ?><strong><?= (int)$buyerScanCount ?></strong></div>
+ <div class="card"><?=account_h($t['account_type'])?><strong><?=account_h($role)?></strong></div>
+ <div class="card"><?=account_h($t['status'])?><strong><?=account_h($status)?></strong></div>
+</div>
+<div class="overview-lower">
+ <section class="overview-panel">
+  <h2><span class="panel-mark">◇</span><?= $lang==='ru'?'Последние покупки':($lang==='tk'?'Soňky satyn alyşlar':'Recent purchases') ?></h2>
+  <?php if(!$buyerPurchases): ?><p class="empty-note"><?= $lang==='ru'?'Подтверждённых покупок пока нет.':($lang==='tk'?'Entäk tassyklanan satyn alyş ýok.':'No confirmed purchases yet.') ?></p><?php else: ?><div class="recent-list"><?php foreach(array_slice($buyerPurchases,0,4) as $purchase): ?><div class="recent-item"><div><span class="recent-name"><?=account_h($purchase['product_name'])?></span><small class="recent-meta"><?=account_h($purchase['manufacturer_name']??'—')?> · <?=account_h($purchase['purchased_at'])?></small></div><span class="recent-status"><?= $lang==='ru'?'Куплено':($lang==='tk'?'Satyn alyndy':'Purchased') ?></span></div><?php endforeach;?></div><?php endif; ?>
+  <a class="panel-link" href="#activity-history" data-workspace-view><?= $lang==='ru'?'Вся история покупок и проверок':($lang==='tk'?'Ähli satyn alyş we barlag taryhy':'View purchase & verification history') ?> →</a>
+ </section>
+ <section class="overview-panel">
+  <h2><span class="panel-mark">↗</span><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2>
+  <div class="quick-grid">
+   <a class="quick-action" href="/verify"><span>⌕</span><?= $lang==='ru'?'Проверить товар':($lang==='tk'?'Harydy barlamak':'Verify a product') ?></a>
+   <a class="quick-action" href="#activity-history" data-workspace-view><span>◷</span><?= $lang==='ru'?'История':($lang==='tk'?'Taryh':'History') ?></a>
+   <a class="quick-action" href="#business-profiles" data-workspace-view><span>▧</span><?=account_h($t['profiles']??'Business Profiles')?></a>
+   <a class="quick-action" href="#account-settings" data-workspace-view><span>⚙</span><?=account_h($t['settings'])?></a>
+  </div>
+ </section>
+</div>
+<?php else: ?>
+<div class="cards buyer-stats"><div class="card"><?=account_h($t['full_name'])?><strong><?=account_h($user['full_name'])?></strong></div><div class="card"><?=account_h($t['account_type'])?><strong><?=account_h($role)?></strong></div><div class="card"><?=account_h($t['status'])?><strong><?=account_h($status)?></strong></div></div>
+<div class="overview-lower"><section class="overview-panel"><h2><?= $lang==='ru'?'Данные аккаунта':($lang==='tk'?'Hasap maglumatlary':'Account details') ?></h2><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p><p><?=account_h($t['phone'])?>: <?=account_value($user['phone'],$t['not_provided'])?></p></section><section class="overview-panel"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2><div class="quick-grid"><a class="quick-action" href="#account-settings" data-workspace-view><span>⚙</span><?=account_h($t['settings'])?></a><a class="quick-action" href="#business-profiles" data-workspace-view><span>▧</span><?=account_h($t['profiles']??'Business Profiles')?></a></div></section></div>
+<?php endif; ?>
+</section>
+<?php if (($user['role'] ?? '') === 'user'): ?><section class="workspace-view" id="activity-history">
+ <div class="buyer-history-heading"><h1><?= $lang==='ru'?'История покупок и проверок':($lang==='tk'?'Satyn alyşlaryň we barlaglaryň taryhy':'Purchase & verification history') ?></h1><p><?= $lang==='ru'?'Ваши подтверждённые покупки и результаты сканирования.':($lang==='tk'?'Tassyklanan satyn alyşlaryňyz we skanirleme netijeleri.':'Your confirmed purchases and product scan results.') ?></p></div>
+ <div class="buyer-history-grid">
+  <section class="buyer-card"><h2><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?></h2>
+  <?php if (!$buyerPurchases): ?><p><?= $lang==='ru'?'Подтверждённых покупок пока нет.':($lang==='tk'?'Entäk tassyklanan satyn alyş ýok.':'No confirmed purchases yet.') ?></p><?php else: ?><div class="buyer-history-table"><table><thead><tr><th><?= $lang==='ru'?'Товар':($lang==='tk'?'Haryt':'Product') ?></th><th><?= $lang==='ru'?'Производитель':($lang==='tk'?'Öndüriji':'Manufacturer') ?></th><th><?= $lang==='ru'?'Дата':($lang==='tk'?'Sene':'Date') ?></th></tr></thead><tbody><?php foreach($buyerPurchases as $item): ?><tr><td><?=account_h($item['product_name'])?><?php if(!empty($item['model'])): ?><small><?=account_h($item['model'])?></small><?php endif;?></td><td><?=account_h($item['manufacturer_name']??'—')?></td><td><?=account_h($item['purchased_at'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif; ?>
+  </section>
+  <section class="buyer-card"><h2><?= $lang==='ru'?'История проверок':($lang==='tk'?'Barlaglaryň taryhy':'Verification history') ?></h2>
+  <?php if (!$buyerScans): ?><p><?= $lang==='ru'?'Проверок пока нет.':($lang==='tk'?'Entäk barlag ýok.':'No product checks yet.') ?></p><?php else: ?><div class="buyer-history-table"><table><thead><tr><th><?= $lang==='ru'?'Товар / код':($lang==='tk'?'Haryt / kod':'Product / code') ?></th><th><?= $lang==='ru'?'Результат':($lang==='tk'?'Netije':'Result') ?></th><th><?= $lang==='ru'?'Дата':($lang==='tk'?'Sene':'Date') ?></th></tr></thead><tbody><?php foreach($buyerScans as $item): ?><tr><td><?=account_h($item['product_name']?:$item['code_value'])?></td><td><?=account_h($item['result'])?></td><td><?=account_h($item['scanned_at'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif; ?>
+  </section>
+ </div>
+</section><?php endif; ?>
 
-    <div class="profile">
-        <div class="item">
-            <strong><?= account_h($t['full_name']) ?></strong>
-            <span class="value"><?= account_value($user['full_name'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['username']) ?></strong>
-            <span class="value"><?= account_value($user['username'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['email']) ?></strong>
-            <span class="value"><?= account_value($user['email'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['phone']) ?></strong>
-            <span class="value"><?= account_value($user['phone'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['account_type']) ?></strong>
-            <span class="value"><?= account_h($role) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['status']) ?></strong>
-            <span class="value"><?= account_h($status) ?></span>
-        </div>
-    </div>
-
-    <?php if (!empty($accountMessage)): ?>
-        <div class="application-message <?= $accountMessageType === 'success' ? 'application-success' : 'application-error' ?>"><?= account_h($t[$accountMessage] ?? $t['settings_failed']) ?></div>
-    <?php endif; ?>
-
-    <section class="manufacturer-section" id="account-settings">
-        <h2><?= account_h($t['settings']) ?></h2>
-        <form class="application-form" method="POST" action="/account">
+<section class="workspace-view" id="account-settings"><section class="manufacturer-section settings-workspace">
+        <div class="settings-heading"><span class="section-eyebrow"><?= $lang==='ru'?'БЕЗОПАСНОСТЬ И ПРОФИЛЬ':($lang==='tk'?'HOWPSUZLYK WE PROFIL':'PROFILE & SECURITY') ?></span><h1><?= account_h($t['settings']) ?></h1><p><?= $lang==='ru'?'Управляйте личными данными, паролем и адресом электронной почты.':($lang==='tk'?'Şahsy maglumatlaryňyzy, parolyňyzy we elektron poçta salgyňyzy dolandyryň.':'Manage your personal details, password and email address.') ?></p></div>
+        <div class="settings-grid">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>">
             <input type="hidden" name="action" value="update_profile">
             <label><?=account_h($t['full_name'])?></label><input name="full_name" maxlength="150" required value="<?=account_h($user['full_name'])?>">
             <label><?=account_h($t['phone'])?></label><input name="phone" type="tel" maxlength="40" value="<?=account_h($user['phone'])?>">
             <button class="button" type="submit"><?=account_h($t['save_profile'])?></button>
         </form>
-        <form class="application-form" method="POST" action="/account">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="change_password">
             <h3><?=account_h($t['change_password'])?></h3>
             <label><?=account_h($t['current_password'])?></label><input type="password" name="current_password" autocomplete="current-password" required>
@@ -596,20 +465,22 @@ $workspaceLang = $lang;
             <label><?=account_h($t['confirm_password'])?></label><input type="password" name="confirm_password" minlength="12" autocomplete="new-password" required>
             <button class="button" type="submit"><?=account_h($t['change_password'])?></button>
         </form>
-        <form class="application-form" method="POST" action="/account">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="request_email_change">
             <h3><?=account_h($t['email'])?></h3><label><?=account_h($t['new_email'])?></label><input type="email" name="new_email" required autocomplete="email">
             <button class="button" type="submit"><?=account_h($t['request_email'])?></button>
         </form>
-        <form class="application-form" method="POST" action="/account">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="confirm_email_change">
             <label><?=account_h($t['email_code'])?></label><input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
             <button class="button" type="submit"><?=account_h($t['confirm_email'])?></button>
         </form>
-    </section>
+        </div>
 
-    <section class="account-section" id="business-profiles" style="margin-top:24px">
-      <h2>Бизнес-профили</h2>
+    </section>
+</section>
+<section class="workspace-view" id="business-profiles"><section class="account-section">
+      <h2><?= $lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles') ?></h2>
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
       <?php if ($businessError !== ''): ?><div class="notice error"><?=account_h($businessError)?></div><?php endif; ?>
       <?php
@@ -621,33 +492,34 @@ $workspaceLang = $lang;
       <?php if ($myBusinessProfiles): ?>
       <form method="post" action="/account" class="application-form">
         <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="select_business_profile">
-        <label>Активный профиль</label><select name="profile_id" required>
+        <label><?= $lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile') ?></label><select name="profile_id" required>
         <?php foreach($myBusinessProfiles as $bp): if($bp['status']!=='approved') continue; ?>
           <option value="<?=(int)$bp['id']?>" <?=($activeBusinessId===(int)$bp['id']?'selected':'')?>><?=account_h(strtoupper(str_replace('_',' ',$bp['profile_type'])).' — '.$bp['company_name'].($bp['brand_name']?' / '.$bp['brand_name']:''))?></option>
-        <?php endforeach; ?></select><button class="button" type="submit">Переключить профиль</button>
+        <?php endforeach; ?></select><button class="button" type="submit"> <?= $lang==='ru'?'Переключить профиль':($lang==='tk'?'Profili çalyşmak':'Switch profile') ?></button>
       </form>
-      <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
+      <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value"><?= $lang==='ru'?'Статус':($lang==='tk'?'Ýagdaýy':'Status') ?>: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · '.($lang==='ru'?'Бренд':($lang==='tk'?'Brend':'Brand')).': '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · '.($lang==='ru'?'Причина':($lang==='tk'?'Sebäp':'Reason')).': '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
       <?php endif; ?>
-      <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
+      <details class="application-toggle"><summary class="button"><?= $lang==='ru'?'Подать заявку на новый профиль':($lang==='tk'?'Täze profil üçin arza bermek':'Apply for a new profile') ?></summary>
         <form method="post" action="/account" class="application-form">
           <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="apply_business_profile">
-          <label>Тип профиля</label><select name="profile_type" id="business-profile-type" required><option value="manufacturer">Manufacturer — владелец бренда</option><option value="dealer">Dealer — дилер бренда</option><option value="retail_seller">Retail Seller — розничный продавец</option></select>
-          <label>Компания / магазин</label><input name="company_name" maxlength="200" required>
+          <label><?= $lang==='ru'?'Тип профиля':($lang==='tk'?'Profiliň görnüşi':'Profile type') ?></label><select name="profile_type" id="business-profile-type" required><option value="manufacturer">Manufacturer — <?= $lang==='ru'?'владелец бренда':($lang==='tk'?'brendiň eýesi':'brand owner') ?></option><option value="dealer">Dealer — <?= $lang==='ru'?'дилер бренда':($lang==='tk'?'brend dileri':'brand dealer') ?></option><option value="retail_seller">Retail Seller — <?= $lang==='ru'?'розничный продавец':($lang==='tk'?'bölek satujy':'retail seller') ?></option></select>
+          <label><?= $lang==='ru'?'Компания / магазин':($lang==='tk'?'Kompaniýa / dükan':'Company / store') ?></label><input name="company_name" maxlength="200" required>
           <div id="dealer-brand-field" hidden>
-            <label>Бренд</label><select name="brand_mode" id="dealer-brand-mode"><option value="existing">Выбрать существующий бренд</option><option value="new">Подать заявку на новый бренд</option></select>
-            <div id="existing-brand-fields"><label>Существующий бренд</label><select name="manufacturer_id"><option value="">Выберите бренд</option><?php foreach($brands as $brand): ?><option value="<?=(int)$brand['id']?>"><?=account_h($brand['company_name'])?></option><?php endforeach; ?></select></div>
-            <div id="new-brand-fields" hidden><label>Название нового бренда</label><input name="new_brand_name" maxlength="200"><label>Регистрационный номер бренда</label><input name="new_brand_registration_number" maxlength="100"><label>Налоговый номер бренда</label><input name="new_brand_tax_number" maxlength="50"><label>Страна бренда</label><input name="new_brand_country" value="Turkmenistan" maxlength="100"><label>Адрес бренда</label><input name="new_brand_address" maxlength="255"><label>Контактное лицо бренда</label><input name="new_brand_contact_person" maxlength="150"><label>Email бренда</label><input type="email" name="new_brand_email"><label>Телефон бренда</label><input name="new_brand_phone" maxlength="30"></div>
+            <label><?= $lang==='ru'?'Бренд':($lang==='tk'?'Brend':'Brand') ?></label><select name="brand_mode" id="dealer-brand-mode"><option value="existing"><?= $lang==='ru'?'Выбрать существующий бренд':($lang==='tk'?'Bar bolan brendi saýlaň':'Select an existing brand') ?></option><option value="new"><?= $lang==='ru'?'Подать заявку на новый бренд':($lang==='tk'?'Täze brend üçin arza bermek':'Apply for a new brand') ?></option></select>
+            <div id="existing-brand-fields"><label><?= $lang==='ru'?'Существующий бренд':($lang==='tk'?'Bar bolan brend':'Existing brand') ?></label><select name="manufacturer_id"><option value=""><?= $lang==='ru'?'Выберите бренд':($lang==='tk'?'Brendi saýlaň':'Select a brand') ?></option><?php foreach($brands as $brand): ?><option value="<?=(int)$brand['id']?>"><?=account_h($brand['company_name'])?></option><?php endforeach; ?></select></div>
+            <div id="new-brand-fields" hidden><label><?= $lang==='ru'?'Название нового бренда':($lang==='tk'?'Täze brendiň ady':'New brand name') ?></label><input name="new_brand_name" maxlength="200"><label><?= $lang==='ru'?'Регистрационный номер бренда':($lang==='tk'?'Brendiň hasaba alyş belgisi':'Brand registration number') ?></label><input name="new_brand_registration_number" maxlength="100"><label><?= $lang==='ru'?'Налоговый номер бренда':($lang==='tk'?'Brendiň salgyt belgisi':'Brand tax number') ?></label><input name="new_brand_tax_number" maxlength="50"><label><?= $lang==='ru'?'Страна бренда':($lang==='tk'?'Brendiň ýurdy':'Brand country') ?></label><input name="new_brand_country" value="Turkmenistan" maxlength="100"><label><?= $lang==='ru'?'Адрес бренда':($lang==='tk'?'Brendiň salgysy':'Brand address') ?></label><input name="new_brand_address" maxlength="255"><label><?= $lang==='ru'?'Контактное лицо бренда':($lang==='tk'?'Brendiň aragatnaşyk şahsy':'Brand contact person') ?></label><input name="new_brand_contact_person" maxlength="150"><label><?= $lang==='ru'?'Email бренда':($lang==='tk'?'Brendiň email salgysy':'Brand email') ?></label><input type="email" name="new_brand_email"><label><?= $lang==='ru'?'Телефон бренда':($lang==='tk'?'Brendiň telefony':'Brand phone') ?></label><input name="new_brand_phone" maxlength="30"></div>
           </div>
-          <div id="manufacturer-fields"><label>Регистрационный номер</label><input name="registration_number" maxlength="100"><label>Налоговый номер</label><input name="tax_number" maxlength="50"></div>
-          <label>Страна компании</label><input name="country" value="Turkmenistan" maxlength="100"><label>Адрес компании</label><input name="address" maxlength="255"><label>Контактное лицо</label><input name="contact_person" value="<?=account_h($user['full_name'])?>" maxlength="150"><label>Email компании</label><input type="email" name="company_email" value="<?=account_h($user['email'])?>"><label>Телефон компании</label><input name="company_phone" value="<?=account_h($user['phone'])?>" maxlength="30">
-          <button class="button" type="submit">Отправить заявку</button>
+          <div id="manufacturer-fields"><label><?= $lang==='ru'?'Регистрационный номер':($lang==='tk'?'Hasaba alyş belgisi':'Registration number') ?></label><input name="registration_number" maxlength="100"><label><?= $lang==='ru'?'Налоговый номер':($lang==='tk'?'Salgyt belgisi':'Tax number') ?></label><input name="tax_number" maxlength="50"></div>
+          <label><?= $lang==='ru'?'Страна компании':($lang==='tk'?'Kompaniýanyň ýurdy':'Company country') ?></label><input name="country" value="Turkmenistan" maxlength="100"><label><?= $lang==='ru'?'Адрес компании':($lang==='tk'?'Kompaniýanyň salgysy':'Company address') ?></label><input name="address" maxlength="255"><label><?= $lang==='ru'?'Контактное лицо':($lang==='tk'?'Aragatnaşyk şahsy':'Contact person') ?></label><input name="contact_person" value="<?=account_h($user['full_name'])?>" maxlength="150"><label>Email компании</label><input type="email" name="company_email" value="<?=account_h($user['email'])?>"><label>Телефон компании</label><input name="company_phone" value="<?=account_h($user['phone'])?>" maxlength="30">
+          <button class="button" type="submit"><?= $lang==='ru'?'Отправить заявку':($lang==='tk'?'Arza ibermek':'Submit application') ?></button>
         </form>
       </details>
     </section>
+</section>
     <script>
     (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
     </script>
 
-</div>
+<script>(function(){const language=document.querySelector('.workspace-language select');if(language){language.removeAttribute('onchange');language.addEventListener('change',()=>{location.href='/account?lang='+encodeURIComponent(language.value)+'&view='+encodeURIComponent(location.hash.slice(1));});}const views=[...document.querySelectorAll('.workspace-view')],links=[...document.querySelectorAll('.nav a')];function show(id){const target=views.find(v=>v.id===id)||views[0];if(!target)return;views.forEach(v=>v.classList.toggle('is-active',v===target));const navHash=target.id==='activity-history'?'activity-history':target.id;links.forEach(a=>{const u=new URL(a.href,location.origin);a.classList.toggle('active',u.pathname==='/account'&&u.hash==='#'+navHash);});}document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&document.querySelector(a.getAttribute('href'))){e.preventDefault();show(a.hash.slice(1));history.replaceState(null,'',a.hash);}});window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1)||'overview');})();</script>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 </html>
