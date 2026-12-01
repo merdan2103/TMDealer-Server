@@ -69,6 +69,24 @@ try {
     $found = (bool)$product;
     $productId = $found ? (int)$product['product_id'] : null;
 
+    if ($found) {
+        $imageStmt = $db->prepare("
+            SELECT image_path
+            FROM product_images
+            WHERE product_id = :product_id
+            ORDER BY is_primary DESC, sort_order ASC, id ASC
+        ");
+        $imageStmt->execute(['product_id' => $productId]);
+        $product['image_urls'] = [];
+        foreach ($imageStmt->fetchAll(PDO::FETCH_COLUMN) as $imagePath) {
+            $imagePath = (string)$imagePath;
+            if (preg_match('~^uploads/products/[a-f0-9]{40}\\.(?:jpg|png|webp)$~', $imagePath)) {
+                $product['image_urls'][] = 'https://tmdealer.nstruebel.com/' . $imagePath;
+            }
+        }
+        $product['primary_image_url'] = $product['image_urls'][0] ?? null;
+    }
+
     $stmt = $db->prepare(
         "INSERT INTO scan_history
             (user_id, product_id, code_value, result)
