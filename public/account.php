@@ -12,7 +12,8 @@ if (isset($_GET['lang'])) {
         $_SESSION['lang'] = $requestedLang;
     }
 
-    header('Location: /account');
+    $view = preg_replace('/[^a-z0-9-]/i', '', (string)($_GET['view'] ?? ''));
+    header('Location: /account' . ($view !== '' ? '#' . $view : ''));
     exit;
 }
 
@@ -372,6 +373,10 @@ $workspaceHasRetailSeller = false;
 $wsRetailCheck = $businessPdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
 $wsRetailCheck->execute(['uid'=>(int)$user['id']]);
 $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
+if ($workspaceHasRetailSeller) {
+    $retailNav = [[ 'key'=>'retail-seller','href'=>'/retail-seller#overview','label'=>['en'=>'Retail Seller','ru'=>'Розничный продавец','tk'=>'Bölek satujy'],'icon'=>'▣' ]];
+    array_splice($workspaceCustomNav, 1, 0, $retailNav);
+}
 $workspaceHasBusinessProfiles = true;
 $workspaceLang = $lang;
 ?>
@@ -550,6 +555,6 @@ $workspaceLang = $lang;
     (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
     </script>
 
-<script>(function(){const views=[...document.querySelectorAll('.workspace-view')],links=[...document.querySelectorAll('.workspace-nav a')];function show(id){const target=views.find(v=>v.id===id)||views[0];if(!target)return;views.forEach(v=>v.classList.toggle('is-active',v===target));const navHash=target.id==='activity-history'?'activity-history':target.id;links.forEach(a=>{const u=new URL(a.href,location.origin);a.classList.toggle('active',u.pathname==='/account'&&u.hash==='#'+navHash);});}document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&document.querySelector(a.getAttribute('href'))){e.preventDefault();show(a.hash.slice(1));history.replaceState(null,'',a.hash);}});window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1)||'overview');})();</script>
+<script>(function(){const language=document.querySelector('.workspace-language select');if(language){language.removeAttribute('onchange');language.addEventListener('change',()=>{location.href='/account?lang='+encodeURIComponent(language.value)+'&view='+encodeURIComponent(location.hash.slice(1));});}const views=[...document.querySelectorAll('.workspace-view')],links=[...document.querySelectorAll('.workspace-nav a')];function show(id){const target=views.find(v=>v.id===id)||views[0];if(!target)return;views.forEach(v=>v.classList.toggle('is-active',v===target));const navHash=target.id==='activity-history'?'activity-history':target.id;links.forEach(a=>{const u=new URL(a.href,location.origin);a.classList.toggle('active',u.pathname==='/account'&&u.hash==='#'+navHash);});}document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&document.querySelector(a.getAttribute('href'))){e.preventDefault();show(a.hash.slice(1));history.replaceState(null,'',a.hash);}});window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1)||'overview');})();</script>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 </html>
