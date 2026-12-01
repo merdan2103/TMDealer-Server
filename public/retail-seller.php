@@ -245,7 +245,7 @@ $workspaceLang=$lang;
   <p><?=rh($rt['subtitle'])?></p>
   <div class="hero-foot"><span class="hero-role"><?=rh($rt['role'])?></span><?php if($profiles): ?><span class="hero-status"><i></i> <?=rh($rt['status'])?></span><?php else: ?><span class="hero-status pending"><?=rh($rt['no_profile'])?></span><?php endif; ?><span class="hero-caption"><?= $lang==='ru'?'Управление розничными продажами и проверка QR-кодов':($lang==='tk'?'Bölek satuwlaryny dolandyrmak we QR kodlaryny barlamak':'Manage retail sales and register product QR codes') ?></span></div>
  </div>
- <div class="dashboard-scene" aria-hidden="true"><img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high"></div>v>
+ <div class="dashboard-scene" aria-hidden="true"><img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high"></div>
 <div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор продаж':($lang==='tk'?'Satuwlara syn':'Sales overview') ?></h2></div>
 <div class="cards seller-stats">
  <div class="card"><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?><strong><?= (int)$sellerSaleCount ?></strong></div>
