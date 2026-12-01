@@ -88,6 +88,45 @@ $workspaceLang=$lang;
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <style>
 .workspace-view{display:none}.workspace-view.is-active{display:block}.seller-history-panel{overflow-x:auto}.seller-history-table{overflow-x:auto}.seller-history-table table{width:100%;border-collapse:collapse;font-size:13px}.seller-history-table th,.seller-history-table td{text-align:left;padding:11px 9px;border-bottom:1px solid #e8edf3;white-space:nowrap}.seller-history-table small{display:block;color:#64748b}.seller-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.seller-overview-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:24px;box-shadow:0 5px 18px #19385a08}.seller-overview-card h2{font-size:18px;margin:12px 0 8px}.seller-overview-card p{color:#64748b;min-height:60px}.seller-card-icon{width:42px;height:42px;display:grid;place-items:center;background:#eaf4fb;border-radius:12px;color:#175cd3;font-size:21px}.seller-primary-action,.seller-secondary-action{display:inline-block;margin-top:8px;padding:11px 14px;border-radius:9px;text-decoration:none;font-weight:700}.seller-primary-action{background:#175cd3;color:#fff}.seller-secondary-action{border:1px solid #d5deea;color:#175cd3}.seller-section-heading{margin-bottom:18px}.seller-section-heading h1{margin:0 0 6px}.seller-section-heading p{color:#64748b;margin:0}@media(max-width:850px){.seller-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.seller-overview-grid{grid-template-columns:1fr}}
+
+/* Retail Seller workspace visual refresh */
+.workspace-content{padding-top:34px}
+.workspace-content .workspace-hero{position:relative;min-height:230px;padding:38px 42px;border:0;border-radius:26px;background:radial-gradient(circle at 88% 18%,rgba(255,255,255,.72),transparent 25%),linear-gradient(115deg,#102f56 0%,#175cd3 58%,#2b8a9e 100%);box-shadow:0 18px 42px rgba(18,55,98,.16);color:#fff}
+.workspace-content .workspace-hero:after{content:"";position:absolute;right:7%;bottom:-70px;width:230px;height:230px;border:1px solid rgba(255,255,255,.18);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 58px rgba(255,255,255,.035)}
+.workspace-content .workspace-hero h1{position:relative;z-index:1;margin:13px 0 10px;color:#fff;font-size:clamp(30px,3.3vw,42px);letter-spacing:-1.2px}
+.workspace-content .workspace-hero p,.workspace-content .workspace-hero-eyebrow{position:relative;z-index:1;color:rgba(255,255,255,.78)}
+.workspace-content .workspace-hero-badges{position:relative;z-index:1}
+.workspace-content .workspace-role-badge{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.28);color:#fff}
+.seller-overview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:24px}
+.seller-overview-card{position:relative;min-height:220px;padding:27px;border:1px solid #e4eaf2;border-radius:20px;background:linear-gradient(155deg,#fff 0%,#f8fbff 100%);box-shadow:0 8px 26px rgba(22,48,80,.055);transition:transform .18s ease,box-shadow .18s ease}
+.seller-overview-card:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(22,48,80,.10)}
+.seller-card-icon{width:48px;height:48px;border-radius:15px;background:#eaf3ff;color:#175cd3;font-size:23px}
+.seller-overview-card h2{margin:17px 0 8px;color:#244362;font-size:15px;letter-spacing:.1px}
+.seller-overview-card strong{display:block;color:#175cd3;font-size:40px;line-height:1.15;letter-spacing:-1px}
+.seller-overview-card p{min-height:45px;margin:9px 0 12px;color:#718198;font-size:13px;line-height:1.55}
+.seller-primary-action,.seller-secondary-action{padding:11px 15px;border-radius:11px;font-size:13px;transition:all .16s ease}
+.seller-primary-action{background:#175cd3;box-shadow:0 6px 14px rgba(23,92,211,.18)}
+.seller-primary-action:hover{background:#104aa9;transform:translateY(-1px)}
+.seller-secondary-action{background:#fff;border-color:#dce6f2;color:#24527e}
+.seller-secondary-action:hover{background:#eef6ff;border-color:#b9d4f4}
+.seller-section-heading{margin:4px 0 22px}
+.seller-section-heading h1{font-size:30px}
+.seller-section-heading p{margin:0;color:#718198}
+.workspace-content .retail-panel{padding:30px;border:1px solid #e4eaf2;border-radius:20px;box-shadow:0 8px 26px rgba(22,48,80,.055)}
+.workspace-content .retail-panel label{margin:18px 0 8px;color:#344a63;font-size:13px}
+.workspace-content .retail-panel input:not([type=checkbox]),.workspace-content .retail-panel select{min-height:47px;border:1px solid #d9e2ee;border-radius:11px;background:#fbfdff;padding:12px 14px;outline:none;transition:border-color .15s,box-shadow .15s}
+.workspace-content .retail-panel input:focus,.workspace-content .retail-panel select:focus{border-color:#75a9ec;box-shadow:0 0 0 4px rgba(23,92,211,.09)}
+.workspace-content .retail-panel button{min-height:44px;padding:12px 18px;border-radius:11px;box-shadow:0 6px 14px rgba(23,92,211,.15)}
+.workspace-content .retail-panel button#stop{background:#eef2f7;color:#40536a;box-shadow:none}
+.workspace-content .retail-panel video{max-width:620px;display:block;border:1px solid #dce5ef}
+.workspace-content .retail-panel .msg{padding:15px 17px;border:1px solid #dbe8f6;background:#f2f7fd;color:#345573;border-radius:12px}
+.workspace-content .retail-panel .err{border-color:#f5d0d0;background:#fff3f3;color:#a52d36}
+.seller-history-table{border:1px solid #e8edf4;border-radius:14px}
+.seller-history-table table{font-size:13px}
+.seller-history-table th{background:#f7f9fc;color:#718198;font-size:11px;text-transform:uppercase;letter-spacing:.55px}
+.seller-history-table td{color:#344a63}
+@media(max-width:850px){.seller-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.workspace-content .workspace-hero{padding:26px 22px;border-radius:19px}.seller-overview-grid{grid-template-columns:1fr}.seller-overview-card{min-height:0;padding:22px}.workspace-content .retail-panel{padding:20px}}
 </style>
 <section class="workspace-view is-active" id="overview">
 <section class="workspace-hero">
