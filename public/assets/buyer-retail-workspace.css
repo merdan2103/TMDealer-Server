@@ -289,3 +289,45 @@ body.workspace-body{background:var(--br-bg);color:var(--br-ink)}
 @media(max-width:390px){
  .workspace-content .seller-stats{grid-template-columns:1fr}
 }
+
+
+/* Final visual correction: use the complete supplied hero artwork, never crop it. */
+.workspace-content .dashboard-hero{
+ position:relative;
+ display:grid;
+ grid-template-columns:minmax(0, .82fr) minmax(0, 1.18fr);
+ overflow:hidden;
+}
+.workspace-content .dashboard-hero .hero-copy{max-width:none;min-width:0}
+.workspace-content .dashboard-hero .dashboard-scene{
+ flex:initial;
+ width:100%;
+ height:220px;
+ min-height:0;
+ margin:0;
+ overflow:hidden;
+ border-radius:18px;
+ mask-image:none;
+ -webkit-mask-image:none;
+ background:transparent;
+ box-shadow:none;
+}
+.workspace-content .dashboard-hero .dashboard-scene img{
+ position:static;
+ display:block;
+ width:100%;
+ height:100%;
+ max-width:100%;
+ max-height:100%;
+ object-fit:contain;
+ object-position:center right;
+}
+@media(max-width:1100px){
+ .workspace-content .dashboard-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+ .workspace-content .dashboard-hero .dashboard-scene{height:190px}
+}
+@media(max-width:680px){
+ .workspace-content .dashboard-hero{grid-template-columns:1fr}
+ .workspace-content .dashboard-hero .dashboard-scene{height:160px;width:100%}
+ .workspace-content .dashboard-hero .dashboard-scene img{width:100%;height:100%;object-fit:contain;object-position:center}
+}
