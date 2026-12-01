@@ -581,7 +581,7 @@ $workspaceLang = $lang;
 .hero-status i{width:7px;height:7px;border-radius:50%;background:#20bf63}
 .hero-caption{color:#71839b;font-size:11px}
 .dashboard-scene{position:relative;z-index:1;width:100%;height:220px;min-width:0;overflow:hidden;border-radius:18px;box-shadow:0 12px 28px #1c54851c;mask-image:linear-gradient(90deg,transparent 0%,#000 10%,#000 100%)}
-.dashboard-scene img{position:absolute;top:0;right:0;width:160%;height:100%;max-width:none;object-fit:cover;object-position:right center;display:block}
+.dashboard-scene img{position:absolute;top:0;right:0;width:160%;height:100%;max-width:none;object-fit:cover;object-position:right center;display:block}.dashboard-illustration{display:block;width:100%;height:100%;object-fit:cover}
 .stats-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:22px 0 15px}
 .stats-heading span{color:#8295b1;font-size:10px;font-weight:800;letter-spacing:.14em}
 .stats-heading h2{margin:0;color:#142c52;font-size:22px}
@@ -609,7 +609,7 @@ $workspaceLang = $lang;
 .panel-link{display:inline-block;margin-top:15px;color:#075fc7;font-size:13px;font-weight:750;text-decoration:none}
 .empty-note{color:#7b8ba4;font-size:13px}
 @media(max-width:1100px){.cards.buyer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding:22px}.dashboard-scene{height:190px}.overview-lower{grid-template-columns:1fr}}
-@media(max-width:680px){.workspace-content{padding:22px 14px 42px}.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{width:145%}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.cards.buyer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.workspace-content{padding:22px 14px 42px}.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{width:145%}.dashboard-illustration{min-height:160px}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.cards.buyer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.cards.buyer-stats,.quick-grid{grid-template-columns:1fr}}
 
 </style>
@@ -661,7 +661,44 @@ $workspaceLang = $lang;
   <p><?= $lang==='ru'?'Ваш личный кабинет покупателя':($lang==='tk'?'Siziň alyjy şahsy otagyňyz':'Your personal buyer workspace') ?></p>
   <div class="hero-foot"><span class="hero-role"><?= $lang==='ru'?'Покупатель':($lang==='tk'?'Alyjy':'Buyer') ?></span><span class="hero-status"><i></i> <?=account_h($status)?></span><span class="hero-caption"><?= $lang==='ru'?'Проверяйте подлинность и сохраняйте историю покупок':($lang==='tk'?'Hakykylygy barlaň we satyn alyş taryhyny saklaň':'Verify products and keep track of your purchases') ?></span></div>
  </div>
- <div class="dashboard-scene" aria-hidden="true"><img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high"></div>
+ <div class="dashboard-scene" aria-hidden="true">
+  <svg class="dashboard-illustration" viewBox="0 0 760 300" role="presentation" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+    <linearGradient id="buyerSceneBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8efff"/><stop offset="1" stop-color="#e7fff1"/></linearGradient>
+    <linearGradient id="buyerPhone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#122f58"/><stop offset="1" stop-color="#0875d8"/></linearGradient>
+    <filter id="buyerShadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#174b78" flood-opacity=".2"/></filter>
+   </defs>
+   <rect width="760" height="300" rx="20" fill="url(#buyerSceneBg)"/>
+   <circle cx="640" cy="36" r="118" fill="#fff" opacity=".34"/>
+   <path d="M0 245 Q180 190 350 245 T760 220 V300 H0Z" fill="#c6e8f4" opacity=".48"/>
+   <g filter="url(#buyerShadow)" transform="translate(95 54)">
+    <path d="M0 42 152 0l118 34-150 47Z" fill="#fff"/>
+    <path d="M0 42v132l120 43V81Z" fill="#f7fbff"/>
+    <path d="m120 81 150-47v131l-150 54Z" fill="#d8e9f8"/>
+    <rect x="34" y="78" width="68" height="68" rx="5" fill="#fff" stroke="#d7e5f2"/>
+    <g fill="#173c67">
+     <path d="M42 86h22v22H42zM72 86h22v22H72zM42 116h22v22H42z"/>
+     <path d="M48 92h10v10H48zM78 92h10v10H78zM48 122h10v10H48z" fill="#fff"/>
+     <path d="M68 116h7v7h-7zM82 116h12v7H82zM68 130h8v8h-8zM84 128h10v10H84z"/>
+    </g>
+    <circle cx="104" cy="154" r="17" fill="#20bf63"/><path d="m96 154 6 6 11-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+   </g>
+   <g filter="url(#buyerShadow)" transform="translate(390 16) rotate(8 120 135)">
+    <rect x="0" y="0" width="228" height="270" rx="30" fill="#122d50"/>
+    <rect x="10" y="12" width="208" height="246" rx="23" fill="url(#buyerPhone)"/>
+    <rect x="73" y="5" width="82" height="8" rx="4" fill="#061a31"/>
+    <text x="114" y="47" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">TMDealer</text>
+    <rect x="36" y="72" width="156" height="137" rx="17" fill="#fff"/>
+    <g fill="#153d67" transform="translate(67 94)">
+     <path d="M0 0h38v38H0zM58 0h38v38H58zM0 58h38v38H0z"/>
+     <path d="M8 8h22v22H8zM66 8h22v22H66zM8 66h22v22H8z" fill="#fff"/>
+     <path d="M47 0h8v8h-8zM43 14h12v8H43zM47 29h8v9h-8zM42 49h10v10H42zM60 48h8v8h-8zM78 47h18v9H78zM47 69h9v9h-9zM66 67h9v9h-9zM82 67h14v9H82zM48 86h16v10H48zM75 84h9v12h-9z"/>
+    </g>
+    <circle cx="114" cy="220" r="19" fill="#20bf63"/><path d="m105 220 7 7 13-16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+   </g>
+   <g fill="#fff" opacity=".82"><circle cx="690" cy="220" r="7"/><circle cx="665" cy="246" r="4"/><circle cx="335" cy="44" r="5"/></g>
+  </svg>
+ </div>
 </div>
 <div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор аккаунта':($lang==='tk'?'Hasaba syn':'Account overview') ?></h2></div>
 <?php if (($user['role'] ?? '') === 'user'): ?>
