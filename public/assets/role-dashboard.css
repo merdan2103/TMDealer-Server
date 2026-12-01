@@ -152,3 +152,19 @@ body{background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),lin
 .workspace-main>.topbar{margin-left:0}
 .workspace-main>main{margin-left:0}
 @media(max-width:680px){.workspace-main{margin-left:0}.workspace-main>.topbar{margin-left:0}.workspace-main>main{margin-left:0}}
+
+/* Match Dealer's main content offset. role-workspace.css sets
+   .workspace-content { margin: 0 auto }, which centers it behind the fixed sidebar. */
+main.workspace-content{
+  max-width:1500px;
+  margin-left:var(--side);
+  margin-right:0;
+  padding:34px 38px 60px;
+}
+@media(max-width:680px){
+  main.workspace-content{
+    margin-left:0;
+    margin-right:0;
+    padding:22px 14px 42px;
+  }
+}
