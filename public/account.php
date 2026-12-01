@@ -23,6 +23,7 @@ if (!in_array($lang, ['en', 'ru', 'tk'], true)) {
 }
 
 $user = tm_require_login();
+$businessPdo = tm_db();
 
 // Buyer dashboard activity: data is scoped to the signed-in user.
 $buyerPurchases = [];
@@ -53,7 +54,6 @@ if (($user['role'] ?? '') === 'user') {
 // Business profile applications and per-session profile selection.
 $businessNotice = '';
 $businessError = '';
-$businessPdo = tm_db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['apply_business_profile','select_business_profile'], true)) {
     if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
         $businessError = 'Недействительный CSRF-токен. Обновите страницу.';
