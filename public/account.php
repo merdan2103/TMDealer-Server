@@ -613,6 +613,7 @@ $workspaceLang = $lang;
 @media(max-width:390px){.cards.buyer-stats,.quick-grid{grid-template-columns:1fr}}
 
 </style>
+<link rel="stylesheet" href="/assets/buyer-retail-workspace.css">
 </head>
 
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
