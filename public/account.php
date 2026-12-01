@@ -341,6 +341,8 @@ $workspaceHasRetailSeller = false;
 $wsRetailCheck = $businessPdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
 $wsRetailCheck->execute(['uid'=>(int)$user['id']]);
 $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
+$workspaceHasBusinessProfiles = true;
+$workspaceLang = $lang;
 ?>
 <!DOCTYPE html>
 <html lang="<?= account_h($lang) ?>">
@@ -538,12 +540,6 @@ $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <div class="container">
 
-    <div class="language">
-        <a href="/account?lang=en" class="<?= $lang === 'en' ? 'active' : '' ?>">EN</a>
-        <a href="/account?lang=ru" class="<?= $lang === 'ru' ? 'active' : '' ?>">RU</a>
-        <a href="/account?lang=tk" class="<?= $lang === 'tk' ? 'active' : '' ?>">TK</a>
-    </div>
-
     <h1><?= account_h($t['title']) ?></h1>
     <p class="subtitle"><?= account_h($t['subtitle']) ?></p>
 
@@ -583,7 +579,7 @@ $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
         <div class="application-message <?= $accountMessageType === 'success' ? 'application-success' : 'application-error' ?>"><?= account_h($t[$accountMessage] ?? $t['settings_failed']) ?></div>
     <?php endif; ?>
 
-    <section class="manufacturer-section">
+    <section class="manufacturer-section" id="account-settings">
         <h2><?= account_h($t['settings']) ?></h2>
         <form class="application-form" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>">
@@ -612,7 +608,7 @@ $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
         </form>
     </section>
 
-    <section class="account-section" style="margin-top:24px">
+    <section class="account-section" id="business-profiles" style="margin-top:24px">
       <h2>Бизнес-профили</h2>
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
       <?php if ($businessError !== ''): ?><div class="notice error"><?=account_h($businessError)?></div><?php endif; ?>
@@ -651,18 +647,6 @@ $workspaceHasRetailSeller = (bool)$wsRetailCheck->fetchColumn();
     <script>
     (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
     </script>
-
-    <div class="actions">
-        <a class="button" href="/"><?= account_h($t['home']) ?></a>
-
-        <form method="POST" action="/logout">
-            <input type="hidden" name="csrf_token"
-                   value="<?= account_h(tm_csrf_token()) ?>">
-            <button class="button logout" type="submit">
-                <?= account_h($t['logout']) ?>
-            </button>
-        </form>
-    </div>
 
 </div>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
