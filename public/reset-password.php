@@ -138,6 +138,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
                 'user_id' => (int) $record['user_id']
             ]);
 
+            // Invalidate all active mobile/API sessions after a successful password change.
+            $revokeTokens = $pdo->prepare(
+                "UPDATE api_tokens
+                 SET revoked_at = NOW()
+                 WHERE user_id = :user_id AND revoked_at IS NULL"
+            );
+            $revokeTokens->execute([
+                'user_id' => (int) $record['user_id']
+            ]);
+
             if ($record['status'] === 'pending') {
                 $activate = $pdo->prepare(
                     "UPDATE users SET status = 'active'
