@@ -6,6 +6,7 @@ $workspaceUser = $workspaceUser ?? ($user ?? $u ?? []);
 $workspaceName = (string)($workspaceUser['full_name'] ?? 'TMDealer user');
 $workspaceInitial = function_exists('mb_substr') ? mb_strtoupper(mb_substr($workspaceName,0,1)) : strtoupper(substr($workspaceName,0,1));
 $workspaceLang = $_SESSION['lang'] ?? 'en';
+$workspaceCustomNav = $workspaceCustomNav ?? null;
 if (!in_array($workspaceLang, ['en','ru','tk'], true)) $workspaceLang = 'en';
 $workspaceText = [
  'en'=>['workspace'=>'WORKSPACE','account'=>'Account Settings','profiles'=>'Business Profiles','retail'=>'Retail Seller','verify'=>'Verify product','home'=>'Home','signout'=>'Sign out','language'=>'Language','footer'=>'Product authenticity platform'],
@@ -18,10 +19,14 @@ $workspaceText = [
   <a class="workspace-brand" href="/" aria-label="TMDealer home"><span class="workspace-brand-mark">T</span><span>TMDealer</span></a>
   <div class="workspace-nav-label"><?=htmlspecialchars($workspaceText['workspace'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></div>
   <nav class="workspace-nav" aria-label="Main navigation">
-    <a class="<?= $workspaceActive==='account'?'active':'' ?>" href="/account#account-settings"><span>⚙</span><?=htmlspecialchars($workspaceText['account'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
-    <?php if (!empty($workspaceHasBusinessProfiles)): ?><a class="<?= $workspaceActive==='profiles'?'active':'' ?>" href="/account#business-profiles"><span>▧</span><?=htmlspecialchars($workspaceText['profiles'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a><?php endif; ?>
-    <?php if (!empty($workspaceHasRetailSeller)): ?><a class="<?= $workspaceActive==='retail'?'active':'' ?>" href="/retail-seller"><span>▣</span><?=htmlspecialchars($workspaceText['retail'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a><?php endif; ?>
-    <a href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+    <?php if (is_array($workspaceCustomNav)): foreach ($workspaceCustomNav as $navItem): ?>
+      <a class="<?= ($workspaceActive ?? '') === ($navItem['key'] ?? '') ? 'active' : '' ?>" href="<?=htmlspecialchars((string)$navItem['href'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?>"><span><?=htmlspecialchars((string)$navItem['icon'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></span><?=htmlspecialchars((string)($navItem['label'][$workspaceLang] ?? $navItem['label']['en'] ?? ''),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+    <?php endforeach; else: ?>
+      <a class="<?= $workspaceActive==='account'?'active':'' ?>" href="/account#account-settings"><span>⚙</span><?=htmlspecialchars($workspaceText['account'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+      <?php if (!empty($workspaceHasBusinessProfiles)): ?><a class="<?= $workspaceActive==='profiles'?'active':'' ?>" href="/account#business-profiles"><span>▧</span><?=htmlspecialchars($workspaceText['profiles'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a><?php endif; ?>
+      <?php if (!empty($workspaceHasRetailSeller)): ?><a class="<?= $workspaceActive==='retail'?'active':'' ?>" href="/retail-seller"><span>▣</span><?=htmlspecialchars($workspaceText['retail'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a><?php endif; ?>
+      <a href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+    <?php endif; ?>
   </nav>
   <div class="workspace-sidebar-foot">TMDealer<br><?=htmlspecialchars($workspaceText['footer'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></div>
 </aside>
