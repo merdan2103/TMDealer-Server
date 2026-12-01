@@ -139,6 +139,7 @@ $workspaceLang=$lang;
 .quick-action.primary{background:linear-gradient(110deg,#0866d7,#1688eb);color:#fff;border-color:#0866d7}
 
 </style>
+<link rel="stylesheet" href="/assets/buyer-retail-workspace.css">
 </head>
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <style>
