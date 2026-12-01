@@ -93,37 +93,12 @@ try {
     $product = $stmt->fetch();
 
     if (!$product) {
-        $history = $pdo->prepare("
-            INSERT INTO scan_history
-                (user_id, product_id, code_value, result)
-            VALUES
-                (:user_id, NULL, :code_value, 'not_found')
-        ");
-
-        $history->execute([
-            'user_id' => (int) $user['id'],
-            'code_value' => $code
-        ]);
-
         web_scan_respond(404, [
             'success' => false,
             'found' => false,
             'message' => 'Product not found'
         ]);
     }
-
-    $history = $pdo->prepare("
-        INSERT INTO scan_history
-            (user_id, product_id, code_value, result)
-        VALUES
-            (:user_id, :product_id, :code_value, 'found')
-    ");
-
-    $history->execute([
-        'user_id' => (int) $user['id'],
-        'product_id' => (int) $product['product_id'],
-        'code_value' => $code
-    ]);
 
     web_scan_respond(200, [
         'success' => true,
