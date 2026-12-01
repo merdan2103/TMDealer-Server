@@ -39,7 +39,7 @@ if ($active) {
         $st = $db->prepare("SELECT COUNT(*) FROM product_sales WHERE seller_profile_id=:pid AND DATE(sold_at)=CURDATE()");
         $st->execute(['pid'=>$active]);
         $sellerTodayCount = (int)$st->fetchColumn();
-        $st = $db->prepare("SELECT ps.sold_at,ps.buyer_name,ps.buyer_phone,p.product_name,p.model,pc.code_value FROM product_sales ps JOIN products p ON p.id=ps.product_id JOIN product_codes pc ON pc.id=ps.product_code_id WHERE ps.seller_profile_id=:pid ORDER BY ps.sold_at DESC,ps.id DESC LIMIT 100");
+        $st = $db->prepare("SELECT ps.sold_at,CASE WHEN ps.buyer_consent = 1 THEN ps.buyer_name ELSE NULL END AS buyer_name,CASE WHEN ps.buyer_consent = 1 THEN ps.buyer_phone ELSE NULL END AS buyer_phone,p.product_name,p.model,pc.code_value FROM product_sales ps JOIN products p ON p.id=ps.product_id JOIN product_codes pc ON pc.id=ps.product_code_id WHERE ps.seller_profile_id=:pid ORDER BY ps.sold_at DESC,ps.id DESC LIMIT 100");
         $st->execute(['pid'=>$active]);
         $sellerSales = $st->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $e) {
