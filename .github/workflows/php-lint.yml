@@ -2,9 +2,9 @@ name: PHP syntax
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/unified-role-dashboards]
   push:
-    branches: [feature/unified-role-dashboards]
+    branches: [feature/unified-role-dashboards, feature/new-buyer-retail-dashboards]
 
 jobs:
   php-lint:
