@@ -182,6 +182,60 @@ $workspaceLang=$lang;
 .seller-history-table td{color:#344a63}
 @media(max-width:850px){.seller-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.workspace-content .workspace-hero{padding:26px 22px;border-radius:19px}.seller-overview-grid{grid-template-columns:1fr}.seller-overview-card{min-height:0;padding:22px}.workspace-content .retail-panel{padding:20px}}
+
+/* Exact dashboard visual language copied from the Dealer dashboard */
+.workspace-content{max-width:1540px;padding:38px 42px 70px;background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),linear-gradient(180deg,#f7fbff 0%,#eef6ff 100%)}
+.dashboard-hero{position:relative;display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:28px;min-height:250px;padding:24px 30px;margin:0 0 22px;overflow:hidden;border:1px solid #cfe5f8;border-radius:24px;background:linear-gradient(105deg,#e8f5ff 0%,#d9efff 38%,#e8fff2 100%);box-shadow:0 15px 35px #164d8014}
+.dashboard-hero:after{content:"";position:absolute;right:30%;top:-260px;width:430px;height:430px;border-radius:50%;background:#20bf6318}
+.hero-copy{position:relative;z-index:2;max-width:none;min-width:0}
+.dashboard-hero h1{max-width:560px;margin:15px 0 10px;color:#10234b;font-size:clamp(27px,2.5vw,36px);line-height:1.12;letter-spacing:-.7px}
+.dashboard-hero p{max-width:440px;color:#304d77;font-size:15px;line-height:1.5}
+.hero-eyebrow{color:#41638d;font-size:10px;font-weight:800;letter-spacing:.13em}
+.hero-dot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#20bf63}
+.hero-foot{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:16px}
+.hero-role{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #d6e5f5;border-radius:20px;background:#fff;color:#175cd3;font-size:11px;font-weight:750}
+.hero-status{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #ccefdc;border-radius:20px;background:#effbf4;color:#14844c;font-size:11px;font-weight:750}
+.hero-status i{width:7px;height:7px;border-radius:50%;background:#20bf63}
+.hero-status.pending{background:#fff7e8;border-color:#f5e1b8;color:#a96809}
+.hero-caption{color:#71839b;font-size:11px}
+.dashboard-scene{position:relative;z-index:1;width:100%;height:220px;min-width:0;margin:0;overflow:hidden;border-radius:18px;box-shadow:0 12px 28px #1c54851c;mask-image:linear-gradient(90deg,transparent 0%,#000 10%,#000 100%)}
+.dashboard-scene img{position:absolute;top:0;right:0;width:160%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:right center;display:block}
+.stats-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:6px 0 16px}
+.stats-heading span{color:#8295b1;font-size:10px;font-weight:800;letter-spacing:.14em}
+.stats-heading h2{margin:0;color:#142c52;font-size:22px}
+.cards.seller-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 17px}
+.cards.seller-stats .card{position:relative;min-width:0;min-height:110px;padding:19px 21px;border:1px solid #dceafa;border-radius:18px;background:linear-gradient(135deg,#fff,#f2f8ff);box-shadow:0 8px 22px #174e8010;color:#657894;font-size:13px}
+.cards.seller-stats .card:nth-child(2){background:linear-gradient(135deg,#f1fff5,#e3f8e9)}
+.cards.seller-stats .card:nth-child(3){background:linear-gradient(135deg,#fffaf0,#fff2dc)}
+.cards.seller-stats .card:nth-child(4){background:linear-gradient(135deg,#fff6f6,#ffe9ed)}
+.cards.seller-stats .card:before{display:none}
+.cards.seller-stats .card strong{display:block;margin-top:15px;color:#102b55;font-size:clamp(22px,2vw,31px);overflow-wrap:anywhere}
+.cards.seller-stats .card strong.seller-profile-value{font-size:clamp(15px,1.5vw,21px);line-height:1.3}
+.company-strip{display:flex;align-items:center;gap:13px;margin:0 0 18px;padding:15px 18px;border:1px solid #d6efdf;border-radius:15px;background:linear-gradient(100deg,#fff,#edfff4)}
+.company-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:11px;background:#e8f8ef;color:#16804a;font-size:20px;font-weight:800}
+.company-strip strong{display:block;color:#142b50;font-size:14px}
+.company-strip small{display:block;margin-top:4px;color:#7b8ba4;font-size:12px}
+.overview-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);gap:18px;margin-top:18px}
+.overview-panel{min-width:0;margin:0;padding:21px 22px;border:1px solid #dfeafa;border-radius:18px;background:#ffffffed;box-shadow:0 8px 24px #174e800b}
+.overview-panel h2{display:flex;align-items:center;gap:10px;margin:0 0 15px;color:#142c52;font-size:19px}
+.panel-mark{color:#0866d7;font-size:22px}
+.recent-list{display:grid}
+.recent-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #edf2f8}
+.recent-item:first-child{border-top:0;padding-top:0}
+.recent-name{font-weight:750;color:#142b50;overflow-wrap:anywhere}
+.recent-meta{display:block;margin-top:4px;color:#7b8ba4;font-size:12px}
+.recent-status{white-space:nowrap;padding:6px 10px;border-radius:20px;background:#effbf4;color:#16804a;font-size:11px;font-weight:750}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-action{min-height:76px;display:flex;align-items:center;justify-content:center;gap:9px;padding:14px;border:1px solid #cfe2f8;border-radius:14px;background:linear-gradient(135deg,#fff,#f0f7ff);color:#075fc7;text-align:center;text-decoration:none;font-weight:750;transition:.18s}
+.quick-action.primary{background:linear-gradient(110deg,#0866d7,#1688eb);color:#fff;border-color:#0866d7}
+.quick-action:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0866d71a}
+.quick-action span{font-size:21px}
+.panel-link{display:inline-block;margin-top:15px;color:#075fc7;font-size:13px;font-weight:750;text-decoration:none}
+.empty-note{color:#7b8ba4;font-size:13px}
+@media(max-width:1100px){.workspace-content{padding:28px 24px 55px}.cards.seller-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding:22px}.dashboard-scene{height:190px}.overview-lower{grid-template-columns:1fr}}
+@media(max-width:680px){.workspace-content{padding:22px 14px 42px}.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{width:145%}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.cards.seller-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.cards.seller-stats,.quick-grid{grid-template-columns:1fr}}
+
 </style>
 <section class="workspace-view is-active" id="overview">
 <div class="dashboard-hero">
@@ -191,45 +245,7 @@ $workspaceLang=$lang;
   <p><?=rh($rt['subtitle'])?></p>
   <div class="hero-foot"><span class="hero-role"><?=rh($rt['role'])?></span><?php if($profiles): ?><span class="hero-status"><i></i> <?=rh($rt['status'])?></span><?php else: ?><span class="hero-status pending"><?=rh($rt['no_profile'])?></span><?php endif; ?><span class="hero-caption"><?= $lang==='ru'?'Управление розничными продажами и проверка QR-кодов':($lang==='tk'?'Bölek satuwlaryny dolandyrmak we QR kodlaryny barlamak':'Manage retail sales and register product QR codes') ?></span></div>
  </div>
- <div class="dashboard-scene" aria-hidden="true">
-  <svg class="dashboard-illustration" viewBox="0 0 760 300" role="presentation" xmlns="http://www.w3.org/2000/svg">
-   <defs>
-    <linearGradient id="buyerSceneBg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8efff"/><stop offset="1" stop-color="#e7fff1"/></linearGradient>
-    <linearGradient id="buyerPhone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#122f58"/><stop offset="1" stop-color="#0875d8"/></linearGradient>
-    <filter id="buyerShadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#174b78" flood-opacity=".2"/></filter>
-   </defs>
-   <rect width="760" height="300" rx="20" fill="url(#buyerSceneBg)"/>
-   <circle cx="640" cy="36" r="118" fill="#fff" opacity=".34"/>
-   <path d="M0 245 Q180 190 350 245 T760 220 V300 H0Z" fill="#c6e8f4" opacity=".48"/>
-   <g filter="url(#buyerShadow)" transform="translate(95 54)">
-    <path d="M0 42 152 0l118 34-150 47Z" fill="#fff"/>
-    <path d="M0 42v132l120 43V81Z" fill="#f7fbff"/>
-    <path d="m120 81 150-47v131l-150 54Z" fill="#d8e9f8"/>
-    <rect x="34" y="78" width="68" height="68" rx="5" fill="#fff" stroke="#d7e5f2"/>
-    <g fill="#173c67">
-     <path d="M42 86h22v22H42zM72 86h22v22H72zM42 116h22v22H42z"/>
-     <path d="M48 92h10v10H48zM78 92h10v10H78zM48 122h10v10H48z" fill="#fff"/>
-     <path d="M68 116h7v7h-7zM82 116h12v7H82zM68 130h8v8h-8zM84 128h10v10H84z"/>
-    </g>
-    <circle cx="104" cy="154" r="17" fill="#20bf63"/><path d="m96 154 6 6 11-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-   </g>
-   <g filter="url(#buyerShadow)" transform="translate(390 16) rotate(8 120 135)">
-    <rect x="0" y="0" width="228" height="270" rx="30" fill="#122d50"/>
-    <rect x="10" y="12" width="208" height="246" rx="23" fill="url(#buyerPhone)"/>
-    <rect x="73" y="5" width="82" height="8" rx="4" fill="#061a31"/>
-    <text x="114" y="47" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">TMDealer</text>
-    <rect x="36" y="72" width="156" height="137" rx="17" fill="#fff"/>
-    <g fill="#153d67" transform="translate(67 94)">
-     <path d="M0 0h38v38H0zM58 0h38v38H58zM0 58h38v38H0z"/>
-     <path d="M8 8h22v22H8zM66 8h22v22H66zM8 66h22v22H8z" fill="#fff"/>
-     <path d="M47 0h8v8h-8zM43 14h12v8H43zM47 29h8v9h-8zM42 49h10v10H42zM60 48h8v8h-8zM78 47h18v9H78zM47 69h9v9h-9zM66 67h9v9h-9zM82 67h14v9H82zM48 86h16v10H48zM75 84h9v12h-9z"/>
-    </g>
-    <circle cx="114" cy="220" r="19" fill="#20bf63"/><path d="m105 220 7 7 13-16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-   </g>
-   <g fill="#fff" opacity=".82"><circle cx="690" cy="220" r="7"/><circle cx="665" cy="246" r="4"/><circle cx="335" cy="44" r="5"/></g>
-  </svg>
- </div>
-</div>
+ <div class="dashboard-scene" aria-hidden="true"><img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high"></div>v>
 <div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор продаж':($lang==='tk'?'Satuwlara syn':'Sales overview') ?></h2></div>
 <div class="cards seller-stats">
  <div class="card"><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?><strong><?= (int)$sellerSaleCount ?></strong></div>
@@ -237,6 +253,7 @@ $workspaceLang=$lang;
  <div class="card"><?=rh($lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile'))?><strong class="seller-profile-value"><?= $active ? rh($profiles[array_search($active,$ids,true)]['company_name'] ?? '') : rh($rt['no_profile']) ?></strong></div>
  <div class="card"><?=rh($lang==='ru'?'Статус профиля':($lang==='tk'?'Profil ýagdaýy':'Profile status'))?><strong><?= $profiles ? rh($rt['status']) : rh($rt['no_profile']) ?></strong></div>
 </div>
+<div class="company-strip"><span class="company-icon">✓</span><div><strong><?= $active ? rh($profiles[array_search($active,$ids,true)]['company_name'] ?? '') : rh($rt['no_profile']) ?></strong><small><?= $lang==='ru'?'Активный подтверждённый профиль · Обзор продаж, зарегистрированных этим профилем':($lang==='tk'?'Işjeň tassyklanan profil · Şu profilde bellige alnan satuwlaryň syny':'Active approved business profile · Overview of sales registered under this profile') ?></small></div></div>
 <div class="overview-lower">
  <section class="overview-panel">
   <h2><span class="panel-mark">◇</span><?=rh($lang==='ru'?'Последние продажи':($lang==='tk'?'Soňky satuwlar':'Recent sales'))?></h2>
