@@ -176,3 +176,116 @@ body.workspace-body{background:var(--br-bg);color:var(--br-ink)}
  body.workspace-body .workspace-top-actions form{margin-left:auto}
  .workspace-content .cards{grid-template-columns:1fr}
 }
+
+
+/* Retail Seller overview: match the Dealer dashboard composition and proportions. */
+.workspace-content .dashboard-hero{
+ display:grid;
+ grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
+ align-items:center;
+ gap:28px;
+ min-height:250px;
+ padding:24px 30px;
+ border-radius:24px;
+ background:linear-gradient(105deg,#e8f5ff 0%,#d9efff 38%,#e8fff2 100%);
+ border:1px solid #cfe5f8;
+ box-shadow:0 15px 35px #164d8014;
+}
+.workspace-content .dashboard-hero:after{
+ right:30%;top:-260px;width:430px;height:430px;
+ background:#20bf6320;
+}
+.workspace-content .dashboard-hero .hero-copy{max-width:none;min-width:0;z-index:2}
+.workspace-content .dashboard-hero h1{
+ max-width:560px;margin:15px 0 10px;
+ font-size:clamp(27px,2.5vw,36px);line-height:1.12;
+}
+.workspace-content .dashboard-hero p{max-width:440px;line-height:1.5}
+.workspace-content .dashboard-hero .hero-foot{margin-top:16px}
+.workspace-content .dashboard-hero .dashboard-scene{
+ position:relative;z-index:1;width:100%;height:220px;min-height:0;min-width:0;
+ margin:0;overflow:hidden;border-radius:18px;
+ box-shadow:0 12px 28px #1c54851c;
+ mask-image:linear-gradient(90deg,transparent 0%,#000 10%,#000 100%);
+}
+.workspace-content .dashboard-hero .dashboard-scene img{
+ position:absolute;inset:0;width:160%;height:100%;max-width:none;max-height:none;
+ object-fit:cover;object-position:right center;display:block;
+}
+.workspace-content .stats-heading{
+ display:flex;align-items:flex-end;justify-content:space-between;
+ margin:6px 0 16px;
+}
+.workspace-content .stats-heading h2{margin:5px 0 0;font-size:22px;color:#142c52}
+.workspace-content .seller-stats{
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:14px;margin:0 0 17px;
+}
+.workspace-content .seller-stats .card{
+ min-width:0;min-height:110px;padding:19px 21px;
+ border-radius:18px;background:linear-gradient(135deg,#fff,#f2f8ff);
+ border:1px solid #dceafa;box-shadow:0 8px 22px #174e8010;
+ font-size:13px;color:#657894;overflow-wrap:anywhere;
+}
+.workspace-content .seller-stats .card:nth-child(2){background:linear-gradient(135deg,#f1fff5,#e3f8e9)}
+.workspace-content .seller-stats .card:nth-child(3){background:linear-gradient(135deg,#fffaf0,#fff2dc)}
+.workspace-content .seller-stats .card:nth-child(4){background:linear-gradient(135deg,#fff6f6,#ffe9ed)}
+.workspace-content .seller-stats .card:before{display:none}
+.workspace-content .seller-stats .card strong{
+ display:block;margin-top:12px;font-size:30px;line-height:1.15;
+ color:#10234b;overflow-wrap:anywhere;
+}
+.workspace-content .seller-stats .card .seller-profile-value{font-size:21px}
+.workspace-content .company-strip{
+ margin:0 0 18px;padding:18px 21px;border-radius:15px;
+ background:linear-gradient(100deg,#fff,#edfff4);border-color:#d6efdf;
+}
+.workspace-content .overview-lower{
+ display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);
+ gap:18px;margin-top:22px;
+}
+.workspace-content .overview-panel{
+ min-width:0;margin:0;padding:21px 22px;
+ border:1px solid #dfeafa;border-radius:18px;
+ background:#ffffffed;box-shadow:0 8px 24px #174e800b;
+}
+.workspace-content .overview-panel h2{
+ display:flex;align-items:center;gap:10px;margin:0 0 15px;
+ font-size:19px;color:#142c52;
+}
+.workspace-content .overview-panel h2 .panel-mark{color:#0866d7;font-size:22px}
+.workspace-content .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.workspace-content .quick-action{
+ min-height:76px;justify-content:center;gap:9px;padding:14px;
+ border:1px solid #cfe2f8;border-radius:14px;
+ background:linear-gradient(135deg,#fff,#f0f7ff);
+ color:#075fc7;text-align:center;font-weight:750;
+}
+.workspace-content .quick-action.primary{background:linear-gradient(135deg,#fff,#f0f7ff);border-color:#cfe2f8}
+.workspace-content .quick-action>span{width:auto;height:auto;background:none;font-size:21px}
+.workspace-content .recent-item{padding:12px 0}
+.workspace-content .recent-item:first-child{padding-top:0;border-top:0}
+.workspace-content .recent-status{padding:6px 10px;border-radius:20px;background:#effbf4;color:#16804a}
+.workspace-content .workspace-topbar-title{visibility:hidden}
+@media(max-width:1100px){
+ .workspace-content .dashboard-hero{gap:18px;padding:22px}
+ .workspace-content .dashboard-hero .dashboard-scene{height:190px}
+ .workspace-content .seller-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .workspace-content .overview-lower{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+ .workspace-content .dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}
+ .workspace-content .dashboard-hero .hero-copy{max-width:none}
+ .workspace-content .dashboard-hero h1{font-size:26px}
+ .workspace-content .dashboard-hero .dashboard-scene{height:160px;width:100%;mask-image:none}
+ .workspace-content .dashboard-hero .dashboard-scene img{width:145%;height:100%}
+ .workspace-content .seller-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .workspace-content .seller-stats .card{padding:16px;min-height:100px}
+ .workspace-content .seller-stats .card strong{font-size:27px}
+ .workspace-content .overview-lower{grid-template-columns:1fr;gap:13px}
+ .workspace-content .overview-panel{padding:18px}
+ .workspace-content .quick-action{min-height:68px}
+}
+@media(max-width:390px){
+ .workspace-content .seller-stats{grid-template-columns:1fr}
+}
