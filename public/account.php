@@ -363,10 +363,10 @@ $workspaceTitle = $t['title'];
 $workspaceActive = 'overview';
 $workspaceCustomNav = [
  ['key'=>'overview','href'=>'/account#overview','label'=>['en'=>'Dashboard','ru'=>'Панель управления','tk'=>'Dolandyryş paneli'],'icon'=>'▦'],
- ['key'=>'history','href'=>'/account#activity-history','label'=>['en'=>'History','ru'=>'История','tk'=>'Taryh'],'icon'=>'◷'],
  ['key'=>'account','href'=>'/account#account-settings','label'=>['en'=>'Account Settings','ru'=>'Настройки аккаунта','tk'=>'Hasap sazlamalary'],'icon'=>'⚙'],
  ['key'=>'profiles','href'=>'/account#business-profiles','label'=>['en'=>'Business Profiles','ru'=>'Бизнес-профили','tk'=>'Iş profilleri'],'icon'=>'▧'],
 ];
+if (($user['role'] ?? '') === 'user') { array_splice($workspaceCustomNav, 1, 0, [[ 'key'=>'history','href'=>'/account#activity-history','label'=>['en'=>'History','ru'=>'История','tk'=>'Taryh'],'icon'=>'◷' ]]); }
 $workspaceUser = $user;
 $workspaceHasRetailSeller = false;
 $wsRetailCheck = $businessPdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
@@ -578,6 +578,7 @@ $workspaceLang = $lang;
  <p><?= account_h($t['subtitle']) ?></p>
  <div class="workspace-hero-badges"><span class="workspace-role-badge"><?=account_h($role)?></span><span class="workspace-status-badge"><?=account_h($status)?></span></div></div>
 </section>
+<?php if (($user['role'] ?? '') === 'user'): ?>
 <section class="buyer-overview-grid">
  <article class="buyer-card"><h2><?=account_h($t['full_name'])?></h2><strong><?=account_value($user['full_name'],$t['not_provided'])?></strong><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p></article>
  <article class="buyer-card"><h2><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?></h2><strong><?= (int)$buyerPurchaseCount ?></strong><p><?= $lang==='ru'?'Покупки, подтверждённые этим аккаунтом':($lang==='tk'?'Bu hasap bilen tassyklanan satyn alyşlar':'Purchases confirmed by this account') ?></p></article>
@@ -589,8 +590,11 @@ $workspaceLang = $lang;
  <a class="buyer-action" href="#business-profiles" data-workspace-view>▧ <?=account_h($t['profiles']??($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles')))?></a>
  <a class="buyer-action" href="#account-settings" data-workspace-view>⚙ <?=account_h($t['settings'])?></a></article>
 </section>
+<?php else: ?>
+<section class="buyer-overview-grid"><article class="buyer-card"><h2><?=account_h($t['full_name'])?></h2><strong><?=account_value($user['full_name'],$t['not_provided'])?></strong><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p></article><article class="buyer-card"><h2><?=account_h($t['account_type'])?></h2><strong><?=account_h($role)?></strong><p><?=account_h($t['phone'])?>: <?=account_value($user['phone'],$t['not_provided'])?></p></article><article class="buyer-card buyer-actions"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2><a class="buyer-action" href="#account-settings" data-workspace-view>⚙ <?=account_h($t['settings'])?></a><a class="buyer-action" href="#business-profiles" data-workspace-view>▧ <?=account_h($t['profiles']??'Business Profiles')?></a></article></section>
+<?php endif; ?>
 </section>
-<section class="workspace-view" id="activity-history">
+<?php if (($user['role'] ?? '') === 'user'): ?><section class="workspace-view" id="activity-history">
  <div class="buyer-history-heading"><h1><?= $lang==='ru'?'История покупок и проверок':($lang==='tk'?'Satyn alyşlaryň we barlaglaryň taryhy':'Purchase & verification history') ?></h1><p><?= $lang==='ru'?'Ваши подтверждённые покупки и результаты сканирования.':($lang==='tk'?'Tassyklanan satyn alyşlaryňyz we skanirleme netijeleri.':'Your confirmed purchases and product scan results.') ?></p></div>
  <div class="buyer-history-grid">
   <section class="buyer-card"><h2><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?></h2>
