@@ -565,7 +565,54 @@ $workspaceLang = $lang;
             .item { flex-direction: column; gap: 5px; }
             .value { text-align: left; }
         }
-    </style>
+    
+/* Dashboard layout aligned with the Dealer workspace reference */
+.workspace-content{max-width:1540px;padding:38px 42px 70px;background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),linear-gradient(180deg,#f7fbff 0%,#eef6ff 100%)}
+.dashboard-hero{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:28px;min-height:250px;padding:24px 30px;overflow:hidden;border:1px solid #cfe5f8;border-radius:24px;background:linear-gradient(105deg,#e8f5ff 0%,#d9efff 38%,#e8fff2 100%);box-shadow:0 15px 35px #164d8014}
+.dashboard-hero:after{right:30%;top:-260px;width:430px;height:430px;background:#20bf6318}
+.hero-copy{max-width:none;min-width:0;z-index:2}
+.dashboard-hero h1{max-width:560px;margin:15px 0 10px;color:#10234b;font-size:clamp(27px,2.5vw,36px);line-height:1.12;letter-spacing:-.7px}
+.dashboard-hero p{max-width:440px;color:#304d77;font-size:15px;line-height:1.5}
+.hero-eyebrow{color:#41638d;font-size:10px;font-weight:800;letter-spacing:.13em}
+.hero-dot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#20bf63}
+.hero-foot{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:16px}
+.hero-role{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #d6e5f5;border-radius:20px;background:#fff;color:#175cd3;font-size:11px;font-weight:750}
+.hero-status{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #ccefdc;border-radius:20px;background:#effbf4;color:#14844c;font-size:11px;font-weight:750}
+.hero-status i{width:7px;height:7px;border-radius:50%;background:#20bf63}
+.hero-caption{color:#71839b;font-size:11px}
+.dashboard-scene{position:relative;z-index:1;width:100%;height:220px;min-width:0;overflow:hidden;border-radius:18px;box-shadow:0 12px 28px #1c54851c;mask-image:linear-gradient(90deg,transparent 0%,#000 10%,#000 100%)}
+.dashboard-scene img{position:absolute;top:0;right:0;width:160%;height:100%;max-width:none;object-fit:cover;object-position:right center;display:block}
+.stats-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:22px 0 15px}
+.stats-heading span{color:#8295b1;font-size:10px;font-weight:800;letter-spacing:.14em}
+.stats-heading h2{margin:0;color:#142c52;font-size:22px}
+.cards.buyer-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 17px}
+.cards.buyer-stats .card{position:relative;min-width:0;min-height:110px;padding:19px 21px;border:1px solid #dceafa;border-radius:18px;background:linear-gradient(135deg,#fff,#f2f8ff);box-shadow:0 8px 22px #174e8010;color:#657894;font-size:13px}
+.cards.buyer-stats .card:nth-child(2){background:linear-gradient(135deg,#f1fff5,#e3f8e9)}
+.cards.buyer-stats .card:nth-child(3){background:linear-gradient(135deg,#fffaf0,#fff2dc)}
+.cards.buyer-stats .card:nth-child(4){background:linear-gradient(135deg,#f5faff,#e5f3ff)}
+.cards.buyer-stats .card:before{display:none}
+.cards.buyer-stats .card strong{display:block;margin-top:15px;color:#102b55;font-size:clamp(22px,2vw,31px);overflow-wrap:anywhere}
+.overview-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);gap:18px;margin-top:22px}
+.overview-panel{min-width:0;margin:0;padding:21px 22px;border:1px solid #dfeafa;border-radius:18px;background:#ffffffed;box-shadow:0 8px 24px #174e800b}
+.overview-panel h2{display:flex;align-items:center;gap:10px;margin:0 0 15px;color:#142c52;font-size:19px}
+.panel-mark{color:#0866d7;font-size:22px}
+.recent-list{display:grid}
+.recent-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #edf2f8}
+.recent-item:first-child{border-top:0;padding-top:0}
+.recent-name{font-weight:750;color:#142b50;overflow-wrap:anywhere}
+.recent-meta{display:block;margin-top:4px;color:#7b8ba4;font-size:12px}
+.recent-status{white-space:nowrap;padding:6px 10px;border-radius:20px;background:#effbf4;color:#16804a;font-size:11px;font-weight:750}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-action{min-height:76px;display:flex;align-items:center;justify-content:center;gap:9px;padding:14px;border:1px solid #cfe2f8;border-radius:14px;background:linear-gradient(135deg,#fff,#f0f7ff);color:#075fc7;text-align:center;text-decoration:none;font-weight:750;transition:.18s}
+.quick-action:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0866d71a}
+.quick-action span{font-size:21px}
+.panel-link{display:inline-block;margin-top:15px;color:#075fc7;font-size:13px;font-weight:750;text-decoration:none}
+.empty-note{color:#7b8ba4;font-size:13px}
+@media(max-width:1100px){.cards.buyer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding:22px}.dashboard-scene{height:190px}.overview-lower{grid-template-columns:1fr}}
+@media(max-width:680px){.workspace-content{padding:22px 14px 42px}.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{width:145%}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.cards.buyer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.cards.buyer-stats,.quick-grid{grid-template-columns:1fr}}
+
+</style>
 </head>
 
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
@@ -606,26 +653,43 @@ $workspaceLang = $lang;
 @media(max-width:1050px){.buyer-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.workspace-content .workspace-hero{padding:26px 22px;border-radius:19px}.buyer-overview-grid,.buyer-history-grid{grid-template-columns:1fr}.buyer-card.buyer-actions{grid-column:auto}.buyer-card{padding:20px}}
 </style>
-<section class="workspace-view is-active" id="overview"><section class="workspace-hero">
- <div><div class="workspace-hero-eyebrow">TMDEALER · ACCOUNT</div>
- <h1><?= account_h($t['title']) ?>, <?= account_h($user['full_name']) ?>!</h1>
- <p><?= account_h($t['subtitle']) ?></p>
- <div class="workspace-hero-badges"><span class="workspace-role-badge"><?=account_h($role)?></span><span class="workspace-status-badge"><?=account_h($status)?></span></div></div>
-</section>
+<section class="workspace-view is-active" id="overview">
+<div class="dashboard-hero">
+ <div class="hero-copy">
+  <span class="hero-eyebrow"><span class="hero-dot"></span> <?= $lang==='ru'?'TMDEALER · ПОДЛИННОСТЬ ТОВАРОВ':($lang==='tk'?'TMDEALER · HARYTLARYŇ HAKYKYLYGY':'TMDEALER · PRODUCT AUTHENTICITY') ?></span>
+  <h1><?= $lang==='ru'?'Добро пожаловать':($lang==='tk'?'Hoş geldiňiz':'Welcome') ?>, <?=account_h($user['full_name'])?>!</h1>
+  <p><?= $lang==='ru'?'Ваш личный кабинет покупателя':($lang==='tk'?'Siziň alyjy şahsy otagyňyz':'Your personal buyer workspace') ?></p>
+  <div class="hero-foot"><span class="hero-role"><?= $lang==='ru'?'Покупатель':($lang==='tk'?'Alyjy':'Buyer') ?></span><span class="hero-status"><i></i> <?=account_h($status)?></span><span class="hero-caption"><?= $lang==='ru'?'Проверяйте подлинность и сохраняйте историю покупок':($lang==='tk'?'Hakykylygy barlaň we satyn alyş taryhyny saklaň':'Verify products and keep track of your purchases') ?></span></div>
+ </div>
+ <div class="dashboard-scene" aria-hidden="true"><img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high"></div>
+</div>
+<div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор аккаунта':($lang==='tk'?'Hasaba syn':'Account overview') ?></h2></div>
 <?php if (($user['role'] ?? '') === 'user'): ?>
-<section class="buyer-overview-grid">
- <article class="buyer-card"><h2><?=account_h($t['full_name'])?></h2><strong><?=account_value($user['full_name'],$t['not_provided'])?></strong><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p></article>
- <article class="buyer-card"><h2><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?></h2><strong><?= (int)$buyerPurchaseCount ?></strong><p><?= $lang==='ru'?'Покупки, подтверждённые этим аккаунтом':($lang==='tk'?'Bu hasap bilen tassyklanan satyn alyşlar':'Purchases confirmed by this account') ?></p></article>
- <article class="buyer-card"><h2><?= $lang==='ru'?'Проверки товаров':($lang==='tk'?'Haryt barlaglary':'Product checks') ?></h2><strong><?= (int)$buyerScanCount ?></strong><p><?= $lang==='ru'?'Записи истории сканирования':($lang==='tk'?'Skanirleme taryhynyň ýazgylary':'Recorded product scans') ?></p></article>
- <article class="buyer-card"><h2><?=account_h($t['phone'])?></h2><strong><?=account_value($user['phone'],$t['not_provided'])?></strong><p><?=account_h($t['account_type'])?>: <?=account_h($role)?></p></article>
- <article class="buyer-card buyer-actions"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2>
- <a class="buyer-action" href="#activity-history" data-workspace-view>◷ <?= $lang==='ru'?'История покупок и проверок':($lang==='tk'?'Satyn alyşlaryň we barlaglaryň taryhy':'Purchase & verification history') ?></a>
- <a class="buyer-action" href="/verify">⌕ <?= $lang==='ru'?'Проверить товар':($lang==='tk'?'Harydy barlamak':'Verify a product') ?></a>
- <a class="buyer-action" href="#business-profiles" data-workspace-view>▧ <?=account_h($t['profiles']??($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles')))?></a>
- <a class="buyer-action" href="#account-settings" data-workspace-view>⚙ <?=account_h($t['settings'])?></a></article>
-</section>
+<div class="cards buyer-stats">
+ <div class="card"><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?><strong><?= (int)$buyerPurchaseCount ?></strong></div>
+ <div class="card"><?= $lang==='ru'?'Проверки товаров':($lang==='tk'?'Haryt barlaglary':'Product checks') ?><strong><?= (int)$buyerScanCount ?></strong></div>
+ <div class="card"><?=account_h($t['account_type'])?><strong><?=account_h($role)?></strong></div>
+ <div class="card"><?=account_h($t['status'])?><strong><?=account_h($status)?></strong></div>
+</div>
+<div class="overview-lower">
+ <section class="overview-panel">
+  <h2><span class="panel-mark">◇</span><?= $lang==='ru'?'Последние покупки':($lang==='tk'?'Soňky satyn alyşlar':'Recent purchases') ?></h2>
+  <?php if(!$buyerPurchases): ?><p class="empty-note"><?= $lang==='ru'?'Подтверждённых покупок пока нет.':($lang==='tk'?'Entäk tassyklanan satyn alyş ýok.':'No confirmed purchases yet.') ?></p><?php else: ?><div class="recent-list"><?php foreach(array_slice($buyerPurchases,0,4) as $purchase): ?><div class="recent-item"><div><span class="recent-name"><?=account_h($purchase['product_name'])?></span><small class="recent-meta"><?=account_h($purchase['manufacturer_name']??'—')?> · <?=account_h($purchase['purchased_at'])?></small></div><span class="recent-status"><?= $lang==='ru'?'Куплено':($lang==='tk'?'Satyn alyndy':'Purchased') ?></span></div><?php endforeach;?></div><?php endif; ?>
+  <a class="panel-link" href="#activity-history" data-workspace-view><?= $lang==='ru'?'Вся история покупок и проверок':($lang==='tk'?'Ähli satyn alyş we barlag taryhy':'View purchase & verification history') ?> →</a>
+ </section>
+ <section class="overview-panel">
+  <h2><span class="panel-mark">↗</span><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2>
+  <div class="quick-grid">
+   <a class="quick-action" href="/verify"><span>⌕</span><?= $lang==='ru'?'Проверить товар':($lang==='tk'?'Harydy barlamak':'Verify a product') ?></a>
+   <a class="quick-action" href="#activity-history" data-workspace-view><span>◷</span><?= $lang==='ru'?'История':($lang==='tk'?'Taryh':'History') ?></a>
+   <a class="quick-action" href="#business-profiles" data-workspace-view><span>▧</span><?=account_h($t['profiles']??'Business Profiles')?></a>
+   <a class="quick-action" href="#account-settings" data-workspace-view><span>⚙</span><?=account_h($t['settings'])?></a>
+  </div>
+ </section>
+</div>
 <?php else: ?>
-<section class="buyer-overview-grid"><article class="buyer-card"><h2><?=account_h($t['full_name'])?></h2><strong><?=account_value($user['full_name'],$t['not_provided'])?></strong><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p></article><article class="buyer-card"><h2><?=account_h($t['account_type'])?></h2><strong><?=account_h($role)?></strong><p><?=account_h($t['phone'])?>: <?=account_value($user['phone'],$t['not_provided'])?></p></article><article class="buyer-card buyer-actions"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2><a class="buyer-action" href="#account-settings" data-workspace-view>⚙ <?=account_h($t['settings'])?></a><a class="buyer-action" href="#business-profiles" data-workspace-view>▧ <?=account_h($t['profiles']??'Business Profiles')?></a></article></section>
+<div class="cards buyer-stats"><div class="card"><?=account_h($t['full_name'])?><strong><?=account_h($user['full_name'])?></strong></div><div class="card"><?=account_h($t['account_type'])?><strong><?=account_h($role)?></strong></div><div class="card"><?=account_h($t['status'])?><strong><?=account_h($status)?></strong></div></div>
+<div class="overview-lower"><section class="overview-panel"><h2><?= $lang==='ru'?'Данные аккаунта':($lang==='tk'?'Hasap maglumatlary':'Account details') ?></h2><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p><p><?=account_h($t['phone'])?>: <?=account_value($user['phone'],$t['not_provided'])?></p></section><section class="overview-panel"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2><div class="quick-grid"><a class="quick-action" href="#account-settings" data-workspace-view><span>⚙</span><?=account_h($t['settings'])?></a><a class="quick-action" href="#business-profiles" data-workspace-view><span>▧</span><?=account_h($t['profiles']??'Business Profiles')?></a></div></section></div>
 <?php endif; ?>
 </section>
 <?php if (($user['role'] ?? '') === 'user'): ?><section class="workspace-view" id="activity-history">
