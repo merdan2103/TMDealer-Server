@@ -1,0 +1,34 @@
+name: PHP syntax
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/unified-role-dashboards]
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+      - name: Lint changed PHP files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          files=$(git diff --name-only "$base" "${{ github.sha }}" -- '*.php' || true)
+          if [[ -z "$files" ]]; then echo "No changed PHP files."; exit 0; fi
+          while IFS= read -r file; do
+            [[ -f "$file" ]] || continue
+            echo "Linting $file"
+            php -l "$file"
+          done <<< "$files"
