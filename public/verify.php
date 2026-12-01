@@ -10,12 +10,15 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-$code = trim((string)($_GET['code'] ?? ''));
+$code = strtoupper(trim((string)($_GET['code'] ?? '')));
+$isLookupForm = ($code === '');
 $product = null;
 $productImages = [];
 $error = null;
 
-if (!preg_match('/^[A-Z0-9-]{5,100}$/', $code)) {
+if ($isLookupForm) {
+    // Show the manual product-code lookup form.
+} elseif (!preg_match('/^[A-Z0-9-]{5,100}$/', $code)) {
     $error = 'Некорректный формат кода.';
 } else {
     try {
@@ -100,6 +103,11 @@ h1{font-size:25px;margin:0 0 22px}
 .label{font-size:12px;color:#718096;margin-bottom:6px}
 .value{font-size:16px;font-weight:600;overflow-wrap:anywhere}
 .code{font-family:monospace;letter-spacing:.4px}
+.lookup-form{display:grid;gap:12px}
+.lookup-form label{font-size:13px;font-weight:700;color:#52677d}
+.lookup-form input{width:100%;padding:14px;border:1px solid #cbd7e3;border-radius:8px;font-size:17px;font-family:monospace;letter-spacing:.5px;text-transform:uppercase}
+.lookup-form button{width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.lookup-help{font-size:13px;line-height:1.6;color:#718096;margin:0}
 .product-gallery{margin:0 0 22px}
 .product-main-image{display:block;width:100%;max-height:420px;object-fit:contain;background:#f8fafc;border:1px solid #e2eaf2;border-radius:10px}
 .product-thumbnails{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px;margin-top:10px}
@@ -215,6 +223,14 @@ h1{font-size:25px;margin:0 0 22px}
                 Сведения предоставлены системой TMDealer.
                 Регистрация кода сама по себе не гарантирует физическую подлинность товара.
             </div>
+        <?php elseif ($isLookupForm): ?>
+            <h1>Проверка подлинности товара</h1>
+            <p class="lookup-help">Введите код маркировки с упаковки товара. Если у вас есть QR-код, отсканируйте его камерой телефона.</p>
+            <form class="lookup-form" method="get" action="/verify">
+                <label for="product-code">Код маркировки</label>
+                <input id="product-code" name="code" type="text" minlength="5" maxlength="100" pattern="[A-Z0-9-]{5,100}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Введите код товара" required autofocus>
+                <button type="submit">Проверить товар</button>
+            </form>
         <?php else: ?>
             <div class="status error">Проверка не пройдена</div>
             <h1>Товар не найден</h1>
