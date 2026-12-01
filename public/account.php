@@ -24,6 +24,31 @@ if (!in_array($lang, ['en', 'ru', 'tk'], true)) {
 
 $user = tm_require_login();
 
+// Buyer dashboard activity: data is scoped to the signed-in user.
+$buyerPurchases = [];
+$buyerScans = [];
+$buyerPurchaseCount = 0;
+$buyerScanCount = 0;
+if (($user['role'] ?? '') === 'user') {
+    try {
+        $st = $businessPdo->prepare("SELECT COUNT(*) FROM product_purchases WHERE user_id=:uid");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerPurchaseCount = (int)$st->fetchColumn();
+        $st = $businessPdo->prepare("SELECT COUNT(*) FROM scan_history WHERE user_id=:uid");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerScanCount = (int)$st->fetchColumn();
+        $st = $businessPdo->prepare("SELECT pp.purchased_at,p.product_name,p.model,m.company_name AS manufacturer_name,c.category_name,pc.code_value FROM product_purchases pp JOIN products p ON p.id=pp.product_id JOIN product_codes pc ON pc.id=pp.product_code_id LEFT JOIN manufacturers m ON m.id=p.manufacturer_id LEFT JOIN categories c ON c.id=p.category_id WHERE pp.user_id=:uid ORDER BY pp.purchased_at DESC,pp.id DESC LIMIT 50");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerPurchases = $st->fetchAll(PDO::FETCH_ASSOC);
+        $st = $businessPdo->prepare("SELECT sh.code_value,sh.result,sh.scanned_at,p.product_name,p.model,m.company_name AS manufacturer_name FROM scan_history sh LEFT JOIN products p ON p.id=sh.product_id LEFT JOIN manufacturers m ON m.id=p.manufacturer_id WHERE sh.user_id=:uid ORDER BY sh.scanned_at DESC,sh.id DESC LIMIT 50");
+        $st->execute(['uid'=>(int)$user['id']]);
+        $buyerScans = $st->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('TMDealer buyer dashboard history: '.$e->getMessage());
+    }
+}
+
+
 
 // Business profile applications and per-session profile selection.
 $businessNotice = '';
@@ -338,6 +363,7 @@ $workspaceTitle = $t['title'];
 $workspaceActive = 'overview';
 $workspaceCustomNav = [
  ['key'=>'overview','href'=>'/account#overview','label'=>['en'=>'Dashboard','ru'=>'Панель управления','tk'=>'Dolandyryş paneli'],'icon'=>'▦'],
+ ['key'=>'history','href'=>'/account#activity-history','label'=>['en'=>'History','ru'=>'История','tk'=>'Taryh'],'icon'=>'◷'],
  ['key'=>'account','href'=>'/account#account-settings','label'=>['en'=>'Account Settings','ru'=>'Настройки аккаунта','tk'=>'Hasap sazlamalary'],'icon'=>'⚙'],
  ['key'=>'profiles','href'=>'/account#business-profiles','label'=>['en'=>'Business Profiles','ru'=>'Бизнес-профили','tk'=>'Iş profilleri'],'icon'=>'▧'],
 ];
@@ -544,7 +570,7 @@ $workspaceLang = $lang;
 
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
 <style>
-.workspace-view{display:none}.workspace-view.is-active{display:block}.buyer-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}.buyer-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:22px;box-shadow:0 5px 18px #19385a08}.buyer-card h2{font-size:17px;margin:0 0 12px}.buyer-card strong{font-size:22px}.buyer-card p{color:#64748b;font-size:13px}.buyer-actions{display:flex;flex-direction:column;gap:10px}.buyer-action{padding:11px 13px;border:1px solid #e5eaf2;border-radius:10px;text-decoration:none;color:#175cd3;font-weight:650}.workspace-content .workspace-view>.manufacturer-section,.workspace-content .workspace-view>.account-section{margin:0}.workspace-content .workspace-view>h1{margin-top:0}@media(max-width:850px){.buyer-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.buyer-overview-grid{grid-template-columns:1fr}}
+.workspace-view{display:none}.workspace-view.is-active{display:block}.buyer-history-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.buyer-history-heading p{color:#64748b}.buyer-history-table{overflow-x:auto}.buyer-history-table table{width:100%;border-collapse:collapse;font-size:13px}.buyer-history-table th,.buyer-history-table td{text-align:left;padding:10px 8px;border-bottom:1px solid #e8edf3;white-space:nowrap}.buyer-history-table small{display:block;color:#64748b}.buyer-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}.buyer-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:22px;box-shadow:0 5px 18px #19385a08}.buyer-card h2{font-size:17px;margin:0 0 12px}.buyer-card strong{font-size:22px}.buyer-card p{color:#64748b;font-size:13px}.buyer-actions{display:flex;flex-direction:column;gap:10px}.buyer-action{padding:11px 13px;border:1px solid #e5eaf2;border-radius:10px;text-decoration:none;color:#175cd3;font-weight:650}.workspace-content .workspace-view>.manufacturer-section,.workspace-content .workspace-view>.account-section{margin:0}.workspace-content .workspace-view>h1{margin-top:0}@media(max-width:850px){.buyer-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.buyer-overview-grid,.buyer-history-grid{grid-template-columns:1fr}}
 </style>
 <section class="workspace-view is-active" id="overview"><section class="workspace-hero">
  <div><div class="workspace-hero-eyebrow">TMDEALER · ACCOUNT</div>
@@ -554,13 +580,28 @@ $workspaceLang = $lang;
 </section>
 <section class="buyer-overview-grid">
  <article class="buyer-card"><h2><?=account_h($t['full_name'])?></h2><strong><?=account_value($user['full_name'],$t['not_provided'])?></strong><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p></article>
+ <article class="buyer-card"><h2><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?></h2><strong><?= (int)$buyerPurchaseCount ?></strong><p><?= $lang==='ru'?'Покупки, подтверждённые этим аккаунтом':($lang==='tk'?'Bu hasap bilen tassyklanan satyn alyşlar':'Purchases confirmed by this account') ?></p></article>
+ <article class="buyer-card"><h2><?= $lang==='ru'?'Проверки товаров':($lang==='tk'?'Haryt barlaglary':'Product checks') ?></h2><strong><?= (int)$buyerScanCount ?></strong><p><?= $lang==='ru'?'Записи истории сканирования':($lang==='tk'?'Skanirleme taryhynyň ýazgylary':'Recorded product scans') ?></p></article>
  <article class="buyer-card"><h2><?=account_h($t['phone'])?></h2><strong><?=account_value($user['phone'],$t['not_provided'])?></strong><p><?=account_h($t['account_type'])?>: <?=account_h($role)?></p></article>
  <article class="buyer-card buyer-actions"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2>
+ <a class="buyer-action" href="#activity-history" data-workspace-view>◷ <?= $lang==='ru'?'История покупок и проверок':($lang==='tk'?'Satyn alyşlaryň we barlaglaryň taryhy':'Purchase & verification history') ?></a>
  <a class="buyer-action" href="/verify">⌕ <?= $lang==='ru'?'Проверить товар':($lang==='tk'?'Harydy barlamak':'Verify a product') ?></a>
  <a class="buyer-action" href="#business-profiles" data-workspace-view>▧ <?=account_h($t['profiles']??($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles')))?></a>
  <a class="buyer-action" href="#account-settings" data-workspace-view>⚙ <?=account_h($t['settings'])?></a></article>
 </section>
 </section>
+<section class="workspace-view" id="activity-history">
+ <div class="buyer-history-heading"><h1><?= $lang==='ru'?'История покупок и проверок':($lang==='tk'?'Satyn alyşlaryň we barlaglaryň taryhy':'Purchase & verification history') ?></h1><p><?= $lang==='ru'?'Ваши подтверждённые покупки и результаты сканирования.':($lang==='tk'?'Tassyklanan satyn alyşlaryňyz we skanirleme netijeleri.':'Your confirmed purchases and product scan results.') ?></p></div>
+ <div class="buyer-history-grid">
+  <section class="buyer-card"><h2><?= $lang==='ru'?'Подтверждённые покупки':($lang==='tk'?'Tassyklanan satyn alyşlar':'Confirmed purchases') ?></h2>
+  <?php if (!$buyerPurchases): ?><p><?= $lang==='ru'?'Подтверждённых покупок пока нет.':($lang==='tk'?'Entäk tassyklanan satyn alyş ýok.':'No confirmed purchases yet.') ?></p><?php else: ?><div class="buyer-history-table"><table><thead><tr><th><?= $lang==='ru'?'Товар':($lang==='tk'?'Haryt':'Product') ?></th><th><?= $lang==='ru'?'Производитель':($lang==='tk'?'Öndüriji':'Manufacturer') ?></th><th><?= $lang==='ru'?'Дата':($lang==='tk'?'Sene':'Date') ?></th></tr></thead><tbody><?php foreach($buyerPurchases as $item): ?><tr><td><?=account_h($item['product_name'])?><?php if(!empty($item['model'])): ?><small><?=account_h($item['model'])?></small><?php endif;?></td><td><?=account_h($item['manufacturer_name']??'—')?></td><td><?=account_h($item['purchased_at'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif; ?>
+  </section>
+  <section class="buyer-card"><h2><?= $lang==='ru'?'История проверок':($lang==='tk'?'Barlaglaryň taryhy':'Verification history') ?></h2>
+  <?php if (!$buyerScans): ?><p><?= $lang==='ru'?'Проверок пока нет.':($lang==='tk'?'Entäk barlag ýok.':'No product checks yet.') ?></p><?php else: ?><div class="buyer-history-table"><table><thead><tr><th><?= $lang==='ru'?'Товар / код':($lang==='tk'?'Haryt / kod':'Product / code') ?></th><th><?= $lang==='ru'?'Результат':($lang==='tk'?'Netije':'Result') ?></th><th><?= $lang==='ru'?'Дата':($lang==='tk'?'Sene':'Date') ?></th></tr></thead><tbody><?php foreach($buyerScans as $item): ?><tr><td><?=account_h($item['product_name']?:$item['code_value'])?></td><td><?=account_h($item['result'])?></td><td><?=account_h($item['scanned_at'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif; ?>
+  </section>
+ </div>
+</section>
+
 <section class="workspace-view" id="account-settings">    <section class="manufacturer-section" id="account-settings">
         <h2><?= account_h($t['settings']) ?></h2>
         <form class="application-form" method="POST" action="/account">
