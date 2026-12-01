@@ -87,10 +87,10 @@ $workspaceLang=$lang;
 </div>
 <div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор продаж':($lang==='tk'?'Satuwlara syn':'Sales overview') ?></h2></div>
 <div class="cards seller-stats">
- <div class="card"><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?><strong><?= (int)$sellerSaleCount ?></strong></div>
- <div class="card"><?=rh($lang==='ru'?'Продажи сегодня':($lang==='tk'?'Şu günki satuwlar':'Sales today'))?><strong><?= (int)$sellerTodayCount ?></strong></div>
- <div class="card"><?=rh($lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile'))?><strong class="seller-profile-value"><?= $active ? rh($profiles[array_search($active,$ids,true)]['company_name'] ?? '') : rh($rt['no_profile']) ?></strong></div>
- <div class="card"><?=rh($lang==='ru'?'Статус профиля':($lang==='tk'?'Profil ýagdaýy':'Profile status'))?><strong><?= $profiles ? rh($rt['status']) : rh($rt['no_profile']) ?></strong></div>
+ <div class="card"><span class="stat-label"><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?></span><strong><?= (int)$sellerSaleCount ?></strong></div>
+ <div class="card"><span class="stat-label"><?=rh($lang==='ru'?'Продажи сегодня':($lang==='tk'?'Şu günki satuwlar':'Sales today'))?></span><strong><?= (int)$sellerTodayCount ?></strong></div>
+ <div class="card"><span class="stat-label"><?=rh($lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile'))?></span><strong class="seller-profile-value"><?= $active ? rh($profiles[array_search($active,$ids,true)]['company_name'] ?? '') : rh($rt['no_profile']) ?></strong></div>
+ <div class="card"><span class="stat-label"><?=rh($lang==='ru'?'Статус профиля':($lang==='tk'?'Profil ýagdaýy':'Profile status'))?></span><strong><?= $profiles ? rh($rt['status']) : rh($rt['no_profile']) ?></strong></div>
 </div>
 <div class="company-strip"><span class="company-icon">✓</span><div><strong><?= $active ? rh($profiles[array_search($active,$ids,true)]['company_name'] ?? '') : rh($rt['no_profile']) ?></strong><small><?= $lang==='ru'?'Активный подтверждённый профиль · Обзор продаж, зарегистрированных этим профилем':($lang==='tk'?'Işjeň tassyklanan profil · Şu profilde bellige alnan satuwlaryň syny':'Active approved business profile · Overview of sales registered under this profile') ?></small></div></div>
 <div class="overview-lower">
