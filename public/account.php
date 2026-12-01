@@ -477,7 +477,7 @@ $workspaceLang = $lang;
  </div>
 </section><?php endif; ?>
 
-<section class="workspace-view" id="account-settings">    <section class="manufacturer-section" id="account-settings">
+<section class="workspace-view" id="account-settings"><section class="manufacturer-section">
         <h2><?= account_h($t['settings']) ?></h2>
         <form class="application-form" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>">
@@ -507,8 +507,8 @@ $workspaceLang = $lang;
     </section>
 
 </section>
-<section class="workspace-view" id="business-profiles">    <section class="account-section" id="business-profiles" style="margin-top:24px">
-      <h2>Бизнес-профили</h2>
+<section class="workspace-view" id="business-profiles"><section class="account-section">
+      <h2><?= $lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles') ?></h2>
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
       <?php if ($businessError !== ''): ?><div class="notice error"><?=account_h($businessError)?></div><?php endif; ?>
       <?php
@@ -520,26 +520,26 @@ $workspaceLang = $lang;
       <?php if ($myBusinessProfiles): ?>
       <form method="post" action="/account" class="application-form">
         <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="select_business_profile">
-        <label>Активный профиль</label><select name="profile_id" required>
+        <label><?= $lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile') ?></label><select name="profile_id" required>
         <?php foreach($myBusinessProfiles as $bp): if($bp['status']!=='approved') continue; ?>
           <option value="<?=(int)$bp['id']?>" <?=($activeBusinessId===(int)$bp['id']?'selected':'')?>><?=account_h(strtoupper(str_replace('_',' ',$bp['profile_type'])).' — '.$bp['company_name'].($bp['brand_name']?' / '.$bp['brand_name']:''))?></option>
-        <?php endforeach; ?></select><button class="button" type="submit">Переключить профиль</button>
+        <?php endforeach; ?></select><button class="button" type="submit"> <?= $lang==='ru'?'Переключить профиль':($lang==='tk'?'Profili çalyşmak':'Switch profile') ?></button>
       </form>
-      <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
+      <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value"><?= $lang==='ru'?'Статус':($lang==='tk'?'Ýagdaýy':'Status') ?>: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · '.($lang==='ru'?'Бренд':($lang==='tk'?'Brend':'Brand')).': '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · '.($lang==='ru'?'Причина':($lang==='tk'='Sebäp':'Reason')).': '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
       <?php endif; ?>
-      <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
+      <details class="application-toggle"><summary class="button"><?= $lang==='ru'?'Подать заявку на новый профиль':($lang==='tk'?'Täze profil üçin arza bermek':'Apply for a new profile') ?></summary>
         <form method="post" action="/account" class="application-form">
           <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="apply_business_profile">
-          <label>Тип профиля</label><select name="profile_type" id="business-profile-type" required><option value="manufacturer">Manufacturer — владелец бренда</option><option value="dealer">Dealer — дилер бренда</option><option value="retail_seller">Retail Seller — розничный продавец</option></select>
-          <label>Компания / магазин</label><input name="company_name" maxlength="200" required>
+          <label><?= $lang==='ru'?'Тип профиля':($lang==='tk'?'Profiliň görnüşi':'Profile type') ?></label><select name="profile_type" id="business-profile-type" required><option value="manufacturer">Manufacturer — владелец бренда</option><option value="dealer">Dealer — дилер бренда</option><option value="retail_seller">Retail Seller — розничный продавец</option></select>
+          <label><?= $lang==='ru'?'Компания / магазин':($lang==='tk'?'Kompaniýa / dükan':'Company / store') ?></label><input name="company_name" maxlength="200" required>
           <div id="dealer-brand-field" hidden>
-            <label>Бренд</label><select name="brand_mode" id="dealer-brand-mode"><option value="existing">Выбрать существующий бренд</option><option value="new">Подать заявку на новый бренд</option></select>
-            <div id="existing-brand-fields"><label>Существующий бренд</label><select name="manufacturer_id"><option value="">Выберите бренд</option><?php foreach($brands as $brand): ?><option value="<?=(int)$brand['id']?>"><?=account_h($brand['company_name'])?></option><?php endforeach; ?></select></div>
+            <label><?= $lang==='ru'?'Бренд':($lang==='tk'?'Brend':'Brand') ?></label><select name="brand_mode" id="dealer-brand-mode"><option value="existing">Выбрать существующий бренд</option><option value="new">Подать заявку на новый бренд</option></select>
+            <div id="existing-brand-fields"><label><?= $lang==='ru'?'Существующий бренд':($lang==='tk'?'Bar bolan brend':'Existing brand') ?></label><select name="manufacturer_id"><option value=""><?= $lang==='ru'?'Выберите бренд':($lang==='tk'?'Brendi saýlaň':'Select a brand') ?></option><?php foreach($brands as $brand): ?><option value="<?=(int)$brand['id']?>"><?=account_h($brand['company_name'])?></option><?php endforeach; ?></select></div>
             <div id="new-brand-fields" hidden><label>Название нового бренда</label><input name="new_brand_name" maxlength="200"><label>Регистрационный номер бренда</label><input name="new_brand_registration_number" maxlength="100"><label>Налоговый номер бренда</label><input name="new_brand_tax_number" maxlength="50"><label>Страна бренда</label><input name="new_brand_country" value="Turkmenistan" maxlength="100"><label>Адрес бренда</label><input name="new_brand_address" maxlength="255"><label>Контактное лицо бренда</label><input name="new_brand_contact_person" maxlength="150"><label>Email бренда</label><input type="email" name="new_brand_email"><label>Телефон бренда</label><input name="new_brand_phone" maxlength="30"></div>
           </div>
           <div id="manufacturer-fields"><label>Регистрационный номер</label><input name="registration_number" maxlength="100"><label>Налоговый номер</label><input name="tax_number" maxlength="50"></div>
           <label>Страна компании</label><input name="country" value="Turkmenistan" maxlength="100"><label>Адрес компании</label><input name="address" maxlength="255"><label>Контактное лицо</label><input name="contact_person" value="<?=account_h($user['full_name'])?>" maxlength="150"><label>Email компании</label><input type="email" name="company_email" value="<?=account_h($user['email'])?>"><label>Телефон компании</label><input name="company_phone" value="<?=account_h($user['phone'])?>" maxlength="30">
-          <button class="button" type="submit">Отправить заявку</button>
+          <button class="button" type="submit"><?= $lang==='ru'?'Отправить заявку':($lang==='tk'?'Arza ibermek':'Submit application') ?></button>
         </form>
       </details>
     </section>
