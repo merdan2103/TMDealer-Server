@@ -604,7 +604,7 @@ $workspaceLang = $lang;
   <?php if (!$buyerScans): ?><p><?= $lang==='ru'?'Проверок пока нет.':($lang==='tk'?'Entäk barlag ýok.':'No product checks yet.') ?></p><?php else: ?><div class="buyer-history-table"><table><thead><tr><th><?= $lang==='ru'?'Товар / код':($lang==='tk'?'Haryt / kod':'Product / code') ?></th><th><?= $lang==='ru'?'Результат':($lang==='tk'?'Netije':'Result') ?></th><th><?= $lang==='ru'?'Дата':($lang==='tk'?'Sene':'Date') ?></th></tr></thead><tbody><?php foreach($buyerScans as $item): ?><tr><td><?=account_h($item['product_name']?:$item['code_value'])?></td><td><?=account_h($item['result'])?></td><td><?=account_h($item['scanned_at'])?></td></tr><?php endforeach;?></tbody></table></div><?php endif; ?>
   </section>
  </div>
-</section>
+</section><?php endif; ?>
 
 <section class="workspace-view" id="account-settings">    <section class="manufacturer-section" id="account-settings">
         <h2><?= account_h($t['settings']) ?></h2>
