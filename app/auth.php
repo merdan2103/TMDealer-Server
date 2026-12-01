@@ -227,13 +227,13 @@ function tm_send_password_reset_code_email(
 ): void {
     require_once '/var/www/tmdealer/vendor/autoload.php';
     $config = require '/etc/tmdealer/mail.php';
-    $mail = new PHPMailer\\PHPMailer\\PHPMailer(true);
+    $mail = new PHPMailer\PHPMailer\PHPMailer(true);
     $mail->isSMTP();
     $mail->Host = $config['host'];
     $mail->SMTPAuth = true;
     $mail->Username = $config['username'];
     $mail->Password = $config['password'];
-    $mail->SMTPSecure = PHPMailer\\PHPMailer\\PHPMailer::ENCRYPTION_STARTTLS;
+    $mail->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
     $mail->Port = (int) $config['port'];
     $mail->CharSet = 'UTF-8';
     $mail->setFrom($config['from_email'], $config['from_name']);
