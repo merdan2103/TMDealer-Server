@@ -153,18 +153,29 @@ body{background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),lin
 .workspace-main>main{margin-left:0}
 @media(max-width:680px){.workspace-main{margin-left:0}.workspace-main>.topbar{margin-left:0}.workspace-main>main{margin-left:0}}
 
-/* Match Dealer's main content offset. role-workspace.css sets
-   .workspace-content { margin: 0 auto }, which centers it behind the fixed sidebar. */
+/* Scale the Buyer/Retail Seller work area to fit the viewport beside the fixed sidebar. */
 main.workspace-content{
-  max-width:1500px;
+  max-width:none;
+  width:calc((100vw - var(--side)) / .85);
   margin-left:var(--side);
   margin-right:0;
+  transform:scale(.85);
+  transform-origin:top left;
   padding:34px 38px 60px;
+}
+@media(max-width:900px){
+  main.workspace-content{
+    width:calc((100vw - var(--side)) / .8);
+    transform:scale(.8);
+    padding:28px 22px 50px;
+  }
 }
 @media(max-width:680px){
   main.workspace-content{
+    width:100%;
     margin-left:0;
     margin-right:0;
+    transform:none;
     padding:22px 14px 42px;
   }
 }
