@@ -477,9 +477,10 @@ $workspaceLang = $lang;
  </div>
 </section><?php endif; ?>
 
-<section class="workspace-view" id="account-settings"><section class="manufacturer-section">
-        <h2><?= account_h($t['settings']) ?></h2>
-        <form class="application-form" method="POST" action="/account">
+<section class="workspace-view" id="account-settings"><section class="manufacturer-section settings-workspace">
+        <div class="settings-heading"><span class="section-eyebrow"><?= $lang==='ru'?'БЕЗОПАСНОСТЬ И ПРОФИЛЬ':($lang==='tk'?'HOWPSUZLYK WE PROFIL':'PROFILE & SECURITY') ?></span><h1><?= account_h($t['settings']) ?></h1><p><?= $lang==='ru'?'Управляйте личными данными, паролем и адресом электронной почты.':($lang==='tk'?'Şahsy maglumatlaryňyzy, parolyňyzy we elektron poçta salgyňyzy dolandyryň.':'Manage your personal details, password and email address.') ?></p></div>
+        <div class="settings-grid">
+        <form class="application-form setting-card" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>">
             <input type="hidden" name="action" value="update_profile">
             <label><?=account_h($t['full_name'])?></label><input name="full_name" maxlength="150" required value="<?=account_h($user['full_name'])?>">
@@ -504,8 +505,9 @@ $workspaceLang = $lang;
             <label><?=account_h($t['email_code'])?></label><input name="email_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
             <button class="button" type="submit"><?=account_h($t['confirm_email'])?></button>
         </form>
-    </section>
+        </div>
 
+    </section>
 </section>
 <section class="workspace-view" id="business-profiles"><section class="account-section">
       <h2><?= $lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles') ?></h2>
