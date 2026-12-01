@@ -677,13 +677,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reset
                 $url
             );
 
-            audit($pdo, $adminId, 'admin_password_reset_email_sent', 'user', $targetId, null, [
-                'delivery' => 'sent',
-                'email' => (string)$target['email'],
-                'expires_in_minutes' => 30
-            ]);
-
             $ok = 'Ссылка восстановления отправлена на ' . $target['email'];
+
+            try {
+                audit($pdo, $adminId, 'admin_password_reset_email_sent', 'user', $targetId, null, [
+                    'delivery' => 'sent',
+                    'email' => (string)$target['email'],
+                    'expires_in_minutes' => 30
+                ]);
+            } catch (Throwable $auditError) {
+                // Do not invalidate a link that has already been delivered if audit logging fails.
+                error_log('TMDealer admin reset success audit failure: ' . $auditError->getMessage());
+            }
         } catch (Throwable $mailError) {
             $del = $pdo->prepare(
                 "DELETE FROM password_resets WHERE user_id=:id AND token_hash=:hash"
