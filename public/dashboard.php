@@ -278,7 +278,7 @@ $hasManufacturerAccess=(bool)($activeProfile && in_array($activeProfile['profile
 if(!$hasManufacturerAccess){$businessProfileId=0;$manufacturerId=0;$company=['company_name'=>'','status'=>'none'];}
 else{$businessProfileId=(int)$activeProfile['id'];$manufacturerId=(int)$activeProfile['manufacturer_id'];$company=['company_name'=>$activeProfile['company_name'],'status'=>'approved'];}
 $message = ''; $messageType = 'info';
-$categories=[]; $editProduct=null; $editImages=[]; $products=[]; $codes=[]; $checks=0;
+$categories=[]; $editProduct=null; $editImages=[]; $products=[]; $codes=[];
 if ($hasManufacturerAccess) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_product') {
