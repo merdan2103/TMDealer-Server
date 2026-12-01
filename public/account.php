@@ -335,7 +335,12 @@ function account_value(mixed $value, string $fallback): string
     return account_h(($value === null || $value === '') ? $fallback : $value);
 }
 $workspaceTitle = $t['title'];
-$workspaceActive = 'account';
+$workspaceActive = 'overview';
+$workspaceCustomNav = [
+ ['key'=>'overview','href'=>'/account#overview','label'=>['en'=>'Dashboard','ru'=>'Панель управления','tk'=>'Dolandyryş paneli'],'icon'=>'▦'],
+ ['key'=>'account','href'=>'/account#account-settings','label'=>['en'=>'Account Settings','ru'=>'Настройки аккаунта','tk'=>'Hasap sazlamalary'],'icon'=>'⚙'],
+ ['key'=>'profiles','href'=>'/account#business-profiles','label'=>['en'=>'Business Profiles','ru'=>'Бизнес-профили','tk'=>'Iş profilleri'],'icon'=>'▧'],
+];
 $workspaceUser = $user;
 $workspaceHasRetailSeller = false;
 $wsRetailCheck = $businessPdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
@@ -538,48 +543,25 @@ $workspaceLang = $lang;
 </head>
 
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
-<div class="container">
-
-    <h1><?= account_h($t['title']) ?></h1>
-    <p class="subtitle"><?= account_h($t['subtitle']) ?></p>
-
-    <div class="profile">
-        <div class="item">
-            <strong><?= account_h($t['full_name']) ?></strong>
-            <span class="value"><?= account_value($user['full_name'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['username']) ?></strong>
-            <span class="value"><?= account_value($user['username'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['email']) ?></strong>
-            <span class="value"><?= account_value($user['email'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['phone']) ?></strong>
-            <span class="value"><?= account_value($user['phone'], $t['not_provided']) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['account_type']) ?></strong>
-            <span class="value"><?= account_h($role) ?></span>
-        </div>
-
-        <div class="item">
-            <strong><?= account_h($t['status']) ?></strong>
-            <span class="value"><?= account_h($status) ?></span>
-        </div>
-    </div>
-
-    <?php if (!empty($accountMessage)): ?>
-        <div class="application-message <?= $accountMessageType === 'success' ? 'application-success' : 'application-error' ?>"><?= account_h($t[$accountMessage] ?? $t['settings_failed']) ?></div>
-    <?php endif; ?>
-
-    <section class="manufacturer-section" id="account-settings">
+<style>
+.workspace-view{display:none}.workspace-view.is-active{display:block}.buyer-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}.buyer-card{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:22px;box-shadow:0 5px 18px #19385a08}.buyer-card h2{font-size:17px;margin:0 0 12px}.buyer-card strong{font-size:22px}.buyer-card p{color:#64748b;font-size:13px}.buyer-actions{display:flex;flex-direction:column;gap:10px}.buyer-action{padding:11px 13px;border:1px solid #e5eaf2;border-radius:10px;text-decoration:none;color:#175cd3;font-weight:650}.workspace-content .workspace-view>.manufacturer-section,.workspace-content .workspace-view>.account-section{margin:0}.workspace-content .workspace-view>h1{margin-top:0}@media(max-width:850px){.buyer-overview-grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.buyer-overview-grid{grid-template-columns:1fr}}
+</style>
+<section class="workspace-view is-active" id="overview"><section class="workspace-hero">
+ <div><div class="workspace-hero-eyebrow">TMDEALER · ACCOUNT</div>
+ <h1><?= account_h($t['title']) ?>, <?= account_h($user['full_name']) ?>!</h1>
+ <p><?= account_h($t['subtitle']) ?></p>
+ <div class="workspace-hero-badges"><span class="workspace-role-badge"><?=account_h($role)?></span><span class="workspace-status-badge"><?=account_h($status)?></span></div></div>
+</section>
+<section class="buyer-overview-grid">
+ <article class="buyer-card"><h2><?=account_h($t['full_name'])?></h2><strong><?=account_value($user['full_name'],$t['not_provided'])?></strong><p><?=account_h($t['email'])?>: <?=account_value($user['email'],$t['not_provided'])?></p></article>
+ <article class="buyer-card"><h2><?=account_h($t['phone'])?></h2><strong><?=account_value($user['phone'],$t['not_provided'])?></strong><p><?=account_h($t['account_type'])?>: <?=account_h($role)?></p></article>
+ <article class="buyer-card buyer-actions"><h2><?= $lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions') ?></h2>
+ <a class="buyer-action" href="/verify">⌕ <?= $lang==='ru'?'Проверить товар':($lang==='tk'?'Harydy barlamak':'Verify a product') ?></a>
+ <a class="buyer-action" href="#business-profiles" data-workspace-view>▧ <?=account_h($t['profiles']??($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business Profiles')))?></a>
+ <a class="buyer-action" href="#account-settings" data-workspace-view>⚙ <?=account_h($t['settings'])?></a></article>
+</section>
+</section>
+<section class="workspace-view" id="account-settings">    <section class="manufacturer-section" id="account-settings">
         <h2><?= account_h($t['settings']) ?></h2>
         <form class="application-form" method="POST" action="/account">
             <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>">
@@ -608,7 +590,8 @@ $workspaceLang = $lang;
         </form>
     </section>
 
-    <section class="account-section" id="business-profiles" style="margin-top:24px">
+</section>
+<section class="workspace-view" id="business-profiles">    <section class="account-section" id="business-profiles" style="margin-top:24px">
       <h2>Бизнес-профили</h2>
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
       <?php if ($businessError !== ''): ?><div class="notice error"><?=account_h($businessError)?></div><?php endif; ?>
@@ -644,10 +627,12 @@ $workspaceLang = $lang;
         </form>
       </details>
     </section>
+</section>
     <script>
     (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
     </script>
 
 </div>
+<script>(function(){const views=[...document.querySelectorAll('.workspace-view')],links=[...document.querySelectorAll('.workspace-nav a')];function show(id){const target=views.find(v=>v.id===id)||views[0];views.forEach(v=>v.classList.toggle('is-active',v===target));links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='/account#'+target.id));}document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&document.querySelector(a.getAttribute('href'))){e.preventDefault();show(a.hash.slice(1));history.replaceState(null,'',a.hash);}});window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1)||'overview');})();</script>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 </html>
