@@ -83,6 +83,61 @@ $workspaceLang=$lang;
 .retail-panel .err{background:#fff0f0;color:#a52d36}
 .retail-empty{padding:14px 16px;background:#fff0f0;color:#a52d36;border-radius:10px}
 @media(max-width:600px){.retail-heading{display:block}.retail-panel{padding:18px!important}}
+
+/* Dashboard layout aligned with the Dealer workspace reference */
+.workspace-content{max-width:1540px;padding:38px 42px 70px;background:radial-gradient(ellipse at 92% 0%,#e1f2ff 0,transparent 34%),linear-gradient(180deg,#f7fbff 0%,#eef6ff 100%)}
+.dashboard-hero{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:28px;min-height:250px;padding:24px 30px;overflow:hidden;border:1px solid #cfe5f8;border-radius:24px;background:linear-gradient(105deg,#e8f5ff 0%,#d9efff 38%,#e8fff2 100%);box-shadow:0 15px 35px #164d8014}
+.dashboard-hero:after{right:30%;top:-260px;width:430px;height:430px;background:#20bf6318}
+.hero-copy{max-width:none;min-width:0;z-index:2}
+.dashboard-hero h1{max-width:560px;margin:15px 0 10px;color:#10234b;font-size:clamp(27px,2.5vw,36px);line-height:1.12;letter-spacing:-.7px}
+.dashboard-hero p{max-width:440px;color:#304d77;font-size:15px;line-height:1.5}
+.hero-eyebrow{color:#41638d;font-size:10px;font-weight:800;letter-spacing:.13em}
+.hero-dot{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#20bf63}
+.hero-foot{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:16px}
+.hero-role{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #d6e5f5;border-radius:20px;background:#fff;color:#175cd3;font-size:11px;font-weight:750}
+.hero-status{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid #ccefdc;border-radius:20px;background:#effbf4;color:#14844c;font-size:11px;font-weight:750}
+.hero-status i{width:7px;height:7px;border-radius:50%;background:#20bf63}
+.hero-caption{color:#71839b;font-size:11px}
+.dashboard-scene{position:relative;z-index:1;width:100%;height:220px;min-width:0;overflow:hidden;border-radius:18px;box-shadow:0 12px 28px #1c54851c;mask-image:linear-gradient(90deg,transparent 0%,#000 10%,#000 100%)}
+.dashboard-scene img{position:absolute;top:0;right:0;width:160%;height:100%;max-width:none;object-fit:cover;object-position:right center;display:block}
+.stats-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:22px 0 15px}
+.stats-heading span{color:#8295b1;font-size:10px;font-weight:800;letter-spacing:.14em}
+.stats-heading h2{margin:0;color:#142c52;font-size:22px}
+.cards.seller-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 17px}
+.cards.seller-stats .card{position:relative;min-width:0;min-height:110px;padding:19px 21px;border:1px solid #dceafa;border-radius:18px;background:linear-gradient(135deg,#fff,#f2f8ff);box-shadow:0 8px 22px #174e8010;color:#657894;font-size:13px}
+.cards.seller-stats .card:nth-child(2){background:linear-gradient(135deg,#f1fff5,#e3f8e9)}
+.cards.seller-stats .card:nth-child(3){background:linear-gradient(135deg,#fffaf0,#fff2dc)}
+.cards.seller-stats .card:nth-child(4){background:linear-gradient(135deg,#f5faff,#e5f3ff)}
+.cards.seller-stats .card:before{display:none}
+.cards.seller-stats .card strong{display:block;margin-top:15px;color:#102b55;font-size:clamp(22px,2vw,31px);overflow-wrap:anywhere}
+.overview-lower{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);gap:18px;margin-top:22px}
+.overview-panel{min-width:0;margin:0;padding:21px 22px;border:1px solid #dfeafa;border-radius:18px;background:#ffffffed;box-shadow:0 8px 24px #174e800b}
+.overview-panel h2{display:flex;align-items:center;gap:10px;margin:0 0 15px;color:#142c52;font-size:19px}
+.panel-mark{color:#0866d7;font-size:22px}
+.recent-list{display:grid}
+.recent-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #edf2f8}
+.recent-item:first-child{border-top:0;padding-top:0}
+.recent-name{font-weight:750;color:#142b50;overflow-wrap:anywhere}
+.recent-meta{display:block;margin-top:4px;color:#7b8ba4;font-size:12px}
+.recent-status{white-space:nowrap;padding:6px 10px;border-radius:20px;background:#effbf4;color:#16804a;font-size:11px;font-weight:750}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-action{min-height:76px;display:flex;align-items:center;justify-content:center;gap:9px;padding:14px;border:1px solid #cfe2f8;border-radius:14px;background:linear-gradient(135deg,#fff,#f0f7ff);color:#075fc7;text-align:center;text-decoration:none;font-weight:750;transition:.18s}
+.quick-action:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0866d71a}
+.quick-action span{font-size:21px}
+.panel-link{display:inline-block;margin-top:15px;color:#075fc7;font-size:13px;font-weight:750;text-decoration:none}
+.empty-note{color:#7b8ba4;font-size:13px}
+@media(max-width:1100px){.cards.seller-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding:22px}.dashboard-scene{height:190px}.overview-lower{grid-template-columns:1fr}}
+@media(max-width:680px){.workspace-content{padding:22px 14px 42px}.dashboard-hero{display:grid;grid-template-columns:1fr;padding:22px 19px;gap:14px}.dashboard-hero h1{font-size:26px}.dashboard-scene{height:160px;width:100%;mask-image:none}.dashboard-scene img{width:145%}.overview-lower{grid-template-columns:1fr;gap:13px}.overview-panel{padding:18px}.quick-action{min-height:68px}.cards.seller-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.cards.seller-stats,.quick-grid{grid-template-columns:1fr}}
+
+
+.cards.seller-stats .card:nth-child(2){background:linear-gradient(135deg,#f1fff5,#e3f8e9)}
+.cards.seller-stats .card:nth-child(3){background:linear-gradient(135deg,#fffaf0,#fff2dc)}
+.cards.seller-stats .card:nth-child(4){background:linear-gradient(135deg,#fff6f6,#ffe9ed)}
+.cards.seller-stats .card strong.seller-profile-value{font-size:clamp(15px,1.5vw,21px);line-height:1.3}
+.hero-status.pending{background:#fff7e8;border-color:#f5e1b8;color:#a96809}
+.quick-action.primary{background:linear-gradient(110deg,#0866d7,#1688eb);color:#fff;border-color:#0866d7}
+
 </style>
 </head>
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
@@ -129,17 +184,39 @@ $workspaceLang=$lang;
 @media(max-width:600px){.workspace-content .workspace-hero{padding:26px 22px;border-radius:19px}.seller-overview-grid{grid-template-columns:1fr}.seller-overview-card{min-height:0;padding:22px}.workspace-content .retail-panel{padding:20px}}
 </style>
 <section class="workspace-view is-active" id="overview">
-<section class="workspace-hero">
-  <div><div class="workspace-hero-eyebrow"><span style="color:#16a765">●</span> <?=rh($rt['eyebrow'])?></div><h1><?=rh($rt['heading'])?>, <?=rh($u['full_name'])?>!</h1><p><?=rh($rt['subtitle'])?></p><div class="workspace-hero-badges"><span class="workspace-role-badge"><?=rh($rt['role'])?></span><?php if($profiles): ?><span class="workspace-status-badge"><?=rh($rt['status'])?></span><?php else: ?><span class="workspace-status-badge pending"><?=rh($rt['no_profile'])?></span><?php endif; ?></div></div>
+<div class="dashboard-hero">
+ <div class="hero-copy">
+  <span class="hero-eyebrow"><span class="hero-dot"></span> <?=rh($rt['eyebrow'])?></span>
+  <h1><?= $lang==='ru'?'Добро пожаловать':($lang==='tk'?'Hoş geldiňiz':'Welcome') ?>, <?=rh($u['full_name'])?>!</h1>
+  <p><?=rh($rt['subtitle'])?></p>
+  <div class="hero-foot"><span class="hero-role"><?=rh($rt['role'])?></span><?php if($profiles): ?><span class="hero-status"><i></i> <?=rh($rt['status'])?></span><?php else: ?><span class="hero-status pending"><?=rh($rt['no_profile'])?></span><?php endif; ?><span class="hero-caption"><?= $lang==='ru'?'Управление розничными продажами и проверка QR-кодов':($lang==='tk'?'Bölek satuwlaryny dolandyrmak we QR kodlaryny barlamak':'Manage retail sales and register product QR codes') ?></span></div>
+ </div>
+ <div class="dashboard-scene" aria-hidden="true"><img src="/assets/dashboard-hero.webp" alt="" fetchpriority="high"></div>
+</div>
+<div class="stats-heading"><span><?= $lang==='ru'?'ВАШ КАБИНЕТ':($lang==='tk'?'SIZIŇ PANELIŇIZ':'YOUR WORKSPACE') ?></span><h2><?= $lang==='ru'?'Обзор продаж':($lang==='tk'?'Satuwlara syn':'Sales overview') ?></h2></div>
+<div class="cards seller-stats">
+ <div class="card"><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?><strong><?= (int)$sellerSaleCount ?></strong></div>
+ <div class="card"><?=rh($lang==='ru'?'Продажи сегодня':($lang==='tk'?'Şu günki satuwlar':'Sales today'))?><strong><?= (int)$sellerTodayCount ?></strong></div>
+ <div class="card"><?=rh($lang==='ru'?'Активный профиль':($lang==='tk'?'Işjeň profil':'Active profile'))?><strong class="seller-profile-value"><?= $active ? rh($active['company_name']) : rh($rt['no_profile']) ?></strong></div>
+ <div class="card"><?=rh($lang==='ru'?'Статус профиля':($lang==='tk'?'Profil ýagdaýy':'Profile status'))?><strong><?= $profiles ? rh($rt['status']) : rh($rt['no_profile']) ?></strong></div>
+</div>
+<div class="overview-lower">
+ <section class="overview-panel">
+  <h2><span class="panel-mark">◇</span><?=rh($lang==='ru'?'Последние продажи':($lang==='tk'?'Soňky satuwlar':'Recent sales'))?></h2>
+  <?php if(!$active): ?><p class="empty-note"><?=rh($rt['no_profile'])?></p><?php elseif(!$sellerSales): ?><p class="empty-note"><?=rh($lang==='ru'?'Продаж пока нет.':($lang==='tk'?'Entäk satuw ýok.':'No sales registered yet.'))?></p><?php else: ?><div class="recent-list"><?php foreach(array_slice($sellerSales,0,4) as $sale): ?><div class="recent-item"><div><span class="recent-name"><?=rh($sale['product_name'])?></span><small class="recent-meta"><?=rh($sale['sold_at'])?></small></div><span class="recent-status"><?=rh($lang==='ru'?'Продано':($lang==='tk'?'Satylan':'Sold'))?></span></div><?php endforeach;?></div><?php endif;?>
+  <a class="panel-link" href="#sales-history" data-workspace-view><?=rh($lang==='ru'?'Посмотреть всю историю продаж':($lang==='tk'?'Ähli satuw taryhyny görmek':'View all sales history'))?> →</a>
+ </section>
+ <section class="overview-panel">
+  <h2><span class="panel-mark">↗</span><?=rh($lang==='ru'?'Быстрые действия':($lang==='tk'?'Çalt hereketler':'Quick actions'))?></h2>
+  <div class="quick-grid">
+   <a class="quick-action primary" href="#retail-tools" data-workspace-view><span>▣</span><?=rh($lang==='ru'?'Зарегистрировать продажу':($lang==='tk'?'Satuwy bellige almak':'Register a sale'))?></a>
+   <a class="quick-action" href="#sales-history" data-workspace-view><span>◷</span><?=rh($lang==='ru'?'История продаж':($lang==='tk'?'Satuw taryhy':'Sales history'))?></a>
+   <a class="quick-action" href="/account#business-profiles"><span>▧</span><?=rh($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business profiles'))?></a>
+   <a class="quick-action" href="/account#account-settings"><span>⚙</span><?=rh($lang==='ru'?'Настройки аккаунта':($lang==='tk'?'Hasap sazlamalary':'Account settings'))?></a>
+  </div>
+ </section>
+</div>
 </section>
-
-<div class="seller-overview-grid">
- <article class="seller-overview-card"><div class="seller-card-icon">▤</div><h2><?=rh($lang==='ru'?'Всего продаж':($lang==='tk'?'Jemi satuwlar':'Total sales'))?></h2><strong><?= (int)$sellerSaleCount ?></strong><p><?=rh($lang==='ru'?'Зарегистрировано этим профилем':($lang==='tk'?'Bu profil tarapyndan bellige alyndy':'Registered by this profile'))?></p><a class="seller-secondary-action" href="#sales-history"><?=rh($lang==='ru'?'Открыть историю':($lang==='tk'?'Taryhy aç':'Open history'))?> →</a></article>
- <article class="seller-overview-card"><div class="seller-card-icon">◷</div><h2><?=rh($lang==='ru'?'Продажи сегодня':($lang==='tk'?'Şu günki satuwlar':'Sales today'))?></h2><strong><?= (int)$sellerTodayCount ?></strong><p><?=rh($lang==='ru'?'За текущий календарный день':($lang==='tk'?'Şu senenama güni üçin':'For the current calendar day'))?></p></article>
- <article class="seller-overview-card"><div class="seller-card-icon">▣</div><h2><?=rh($lang==='ru'?'Регистрация продаж':($lang==='tk'?'Satuwy bellige almak':'Sales registration'))?></h2><p><?=rh($lang==='ru'?'Сканируйте QR-код товара и зарегистрируйте продажу покупателю.':($lang==='tk'?'Harydyň QR koduny skanirläň we alyja satuwy bellige alyň.':'Scan a product QR code and register the sale to the buyer.'))?></p><a class="seller-primary-action" href="#retail-tools" data-workspace-view><?=rh($lang==='ru'?'Открыть сканер':($lang==='tk'?'Skaneri açmak':'Open scanner'))?> →</a></article>
- <article class="seller-overview-card"><div class="seller-card-icon">▧</div><h2><?=rh($lang==='ru'?'Бизнес-профили':($lang==='tk'?'Iş profilleri':'Business profiles'))?></h2><p><?=rh($lang==='ru'?'Просмотр заявок и выбор активного подтверждённого профиля.':($lang==='tk'?'Arzalary görmek we işjeň tassyklanan profili saýlamak.':'Review applications and choose the active approved profile.'))?></p><a class="seller-secondary-action" href="/account#business-profiles"><?=rh($lang==='ru'?'Управление профилями':($lang==='tk'?'Profilleri dolandyrmak':'Manage profiles'))?> →</a></article>
- <article class="seller-overview-card"><div class="seller-card-icon">⚙</div><h2><?=rh($lang==='ru'?'Настройки аккаунта':($lang==='tk'?'Hasap sazlamalary':'Account settings'))?></h2><p><?=rh($lang==='ru'?'Изменение личных данных, пароля и электронной почты.':($lang==='tk'?'Şahsy maglumatlary, paroly we elektron poçtany üýtgetmek.':'Update your personal details, password and email address.'))?></p><a class="seller-secondary-action" href="/account#account-settings"><?=rh($lang==='ru'?'Открыть настройки':($lang==='tk'?'Sazlamalary açmak':'Open settings'))?> →</a></article>
-</div></section>
 <section class="workspace-view" id="sales-history">
  <div class="seller-section-heading"><h1><?=rh($lang==='ru'?'История продаж':($lang==='tk'?'Satuw taryhy':'Sales History'))?></h1><p><?=rh($lang==='ru'?'Продажи, зарегистрированные активным бизнес-профилем.':($lang==='tk'?'Işjeň iş profili tarapyndan bellige alnan satuwlar.':'Sales registered by the active business profile.'))?></p></div>
  <section class="retail-panel seller-history-panel">
