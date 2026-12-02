@@ -138,11 +138,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                     $duplicate->execute(['uid'=>(int)$user['id'],'reg'=>$brandReg]);
                     if ($duplicate->fetchColumn()) throw new RuntimeException('Заявка на бренд с таким регистрационным номером уже ожидает рассмотрения.');
                 } elseif ($type !== 'dealer') {
-                    $duplicate = $businessPdo->prepare(
-                        "SELECT id FROM business_profiles
-                         WHERE user_id=:uid AND profile_type=:type AND status IN ('pending','approved','suspended')
-                         LIMIT 1"
-                    );
                     $duplicate = $businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=:brand AND status IN ('pending','approved','suspended') LIMIT 1");
                     $duplicate->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId]);
                     if ($duplicate->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
