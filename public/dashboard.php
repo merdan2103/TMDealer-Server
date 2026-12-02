@@ -428,8 +428,7 @@ foreach ($products as $productStat) {
 }
 $cs = $pdo->prepare("SELECT pc.code_value,pc.code_type,pc.created_at,p.product_name FROM product_codes pc INNER JOIN products p ON p.id=pc.product_id WHERE p.manufacturer_id=:mid AND p.registered_by_profile_id=:profile AND pc.code_type <> 'QR' ORDER BY pc.created_at DESC,pc.id DESC LIMIT 100");
 $cs->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $codes = $cs->fetchAll();
-$ss = $pdo->prepare("SELECT COUNT(*) FROM scan_history sh INNER JOIN products p ON p.id=sh.product_id WHERE p.manufacturer_id=:mid AND p.registered_by_profile_id=:profile AND sh.result='found'");
-$ss->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $checks = (int)$ss->fetchColumn();
+$checks = 0; // scan_history table is not available yet
 
 }
 $csrf = tm_csrf_token();
