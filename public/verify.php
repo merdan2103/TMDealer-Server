@@ -10,7 +10,19 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-$code = strtoupper(trim((string)($_GET['code'] ?? '')));
+$rawCode = trim((string)($_GET['code'] ?? ''));
+if ($rawCode !== '' && filter_var($rawCode, FILTER_VALIDATE_URL) !== false) {
+    $parts = parse_url($rawCode);
+    $query = [];
+    parse_str((string)($parts['query'] ?? ''), $query);
+    if (!empty($query['code'])) {
+        $rawCode = (string)$query['code'];
+    } else {
+        $segments = array_values(array_filter(explode('/', trim((string)($parts['path'] ?? ''), '/')), 'strlen'));
+        $rawCode = $segments ? (string)end($segments) : '';
+    }
+}
+$code = strtoupper(trim($rawCode));
 $isLookupForm = ($code === '');
 $product = null;
 $productImages = [];
@@ -28,6 +40,7 @@ if ($isLookupForm) {
             SELECT
                 pc.code_value,
                 pc.code_type,
+                pc.sold_at,
                 p.id AS product_id,
                 p.product_name,
                 p.model,
@@ -79,6 +92,11 @@ if ($isLookupForm) {
 if ($error !== null && http_response_code() !== 500) {
     http_response_code(404);
 }
+
+// Start the authenticated session before any HTML is sent so the session cookie and CSRF headers remain valid.
+require_once '/var/www/tmdealer/app/auth.php';
+tm_start_session();
+$viewer = tm_current_user();
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -187,38 +205,52 @@ h1{font-size:25px;margin:0 0 22px}
             </div>
 
             <?php
-            require_once '/var/www/tmdealer/app/auth.php';
-            tm_start_session();
-            $viewer = tm_current_user();
             $buyerPurchase = null;
+            $sellerProfile = null;
             if ($viewer && ($viewer['role'] ?? '') === 'user') {
-                $checkPurchase = $pdo->prepare("SELECT pp.id,pp.purchased_at FROM product_purchases pp JOIN product_codes pc ON pc.id=pp.product_code_id WHERE pc.code_value=:code AND pp.user_id=:uid LIMIT 1");
+                $checkPurchase = $pdo->prepare("SELECT id,purchased_at FROM product_purchases WHERE product_code_id=(SELECT id FROM product_codes WHERE code_value=:code LIMIT 1) AND user_id=:uid LIMIT 1");
                 $checkPurchase->execute(['code'=>$code,'uid'=>(int)$viewer['id']]);
                 $buyerPurchase = $checkPurchase->fetch(PDO::FETCH_ASSOC) ?: null;
+                $checkSeller = $pdo->prepare("SELECT id FROM business_profiles WHERE id=:pid AND user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+                $checkSeller->execute(['pid'=>(int)($_SESSION['active_retail_seller_profile_id']??0),'uid'=>(int)$viewer['id']]);
+                $sellerProfile = $checkSeller->fetchColumn() ?: null;
             }
             ?>
-            <?php if ($buyerPurchase): ?>
-                <div class="status">✓ Вы подтвердили покупку этого товара.</div>
-            <?php elseif ($viewer && ($viewer['role'] ?? '') === 'user'): ?>
-                <button type="button" id="confirm-purchase" style="width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Я купил этот товар</button>
-                <div id="purchase-result" role="status" aria-live="polite"></div>
+            <?php if (!empty($product['sold_at'])): ?>
+                <?php if ($buyerPurchase): ?><div class="status">✓ Вы подтвердили покупку этого товара.</div><?php else: ?><div class="status error">Этот QR-код уже использован.</div><?php endif; ?>
+            <?php elseif ($viewer && ($viewer['role'] ?? '') === 'user' && $sellerProfile): ?>
+                <section>
+                    <h2>Регистрация продажи</h2>
+                    <label style="display:flex;gap:9px;align-items:flex-start;margin:14px 0"><input type="checkbox" id="seller-consent"><span>Покупатель согласен оставить контактные данные</span></label>
+                    <div id="seller-buyer-fields" hidden style="display:grid;gap:10px;margin-bottom:14px">
+                        <input id="seller-buyer-name" type="text" maxlength="150" placeholder="Имя покупателя" autocomplete="name">
+                        <input id="seller-buyer-phone" type="tel" maxlength="40" placeholder="Телефон покупателя" autocomplete="tel">
+                    </div>
+                    <button type="button" id="register-sale" style="width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Зарегистрировать продажу</button>
+                    <div id="sale-result" role="status" aria-live="polite"></div>
+                </section>
                 <script>
-                document.getElementById('confirm-purchase').addEventListener('click', async function () {
-                    if (!confirm('Подтвердить покупку этого товара?')) return;
-                    this.disabled = true;
-                    const result = document.getElementById('purchase-result');
-                    try {
-                        const response = await fetch('/api/web-purchase', {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':<?=json_encode(tm_csrf_token())?>},body:JSON.stringify({code:<?=json_encode($code)?>})});
-                        const data = await response.json();
-                        if (!response.ok || !data.success) throw new Error(data.message || 'Не удалось подтвердить покупку');
-                        result.className='status'; result.textContent='Покупка подтверждена. Спасибо!'; this.remove();
-                    } catch (error) { result.className='status error'; result.textContent=error.message; this.disabled=false; }
-                });
+                (function(){
+                    const consent=document.getElementById('seller-consent'),fields=document.getElementById('seller-buyer-fields'),button=document.getElementById('register-sale'),result=document.getElementById('sale-result');
+                    consent.addEventListener('change',()=>{fields.hidden=!consent.checked;});
+                    button.addEventListener('click',async()=>{
+                        const payload={code:<?=json_encode($code)?>,buyer_consent:consent.checked};
+                        if(consent.checked){payload.buyer_name=document.getElementById('seller-buyer-name').value.trim();payload.buyer_phone=document.getElementById('seller-buyer-phone').value.trim();if(!payload.buyer_name&&!payload.buyer_phone){result.className='status error';result.textContent='Укажите имя или телефон покупателя.';return;}}
+                        button.disabled=true;
+                        try{const response=await fetch('/api/web-sell',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':<?=json_encode(tm_csrf_token())?>},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Не удалось зарегистрировать продажу.');result.className='status';result.textContent='Продажа зарегистрирована. QR-код использован.';button.remove();}
+                        catch(error){result.className='status error';result.textContent=error.message;button.disabled=false;}
+                    });
+                })();
                 </script>
+            <?php elseif ($viewer && ($viewer['role'] ?? '') === 'user'): ?>
+                <?php if ($buyerPurchase): ?><div class="status">✓ Вы подтвердили покупку этого товара.</div><?php else: ?>
+                    <button type="button" id="confirm-purchase" style="width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Я покупаю этот товар</button>
+                    <div id="purchase-result" role="status" aria-live="polite"></div>
+                    <script>document.getElementById('confirm-purchase').addEventListener('click',async function(){if(!confirm('Подтвердить покупку этого товара?'))return;this.disabled=true;const result=document.getElementById('purchase-result');try{const response=await fetch('/api/web-purchase',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':<?=json_encode(tm_csrf_token())?>},body:JSON.stringify({code:<?=json_encode($code)?>})});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.message||'Не удалось подтвердить покупку');result.className='status';result.textContent='Покупка подтверждена. Спасибо!';this.remove();}catch(error){result.className='status error';result.textContent=error.message;this.disabled=false;}});</script>
+                <?php endif; ?>
             <?php else: ?>
                 <div class="status">Чтобы подтвердить покупку, <a href="/login?return=<?=rawurlencode('/verify/'.$code)?>">войдите</a> или <a href="/register?return=<?=rawurlencode('/verify/'.$code)?>">создайте аккаунт</a>.</div>
             <?php endif; ?>
-
             <div class="footer">
                 Сведения предоставлены системой TMDealer.
                 Регистрация кода сама по себе не гарантирует физическую подлинность товара.
