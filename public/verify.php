@@ -1,6 +1,19 @@
 <?php
 declare(strict_types=1);
 
+require_once '/var/www/tmdealer/app/auth.php';
+tm_start_session();
+$viewer = tm_current_user();
+$isBuyerWorkspace = $viewer && (($viewer['role'] ?? '') === 'user');
+$verifyLang = $_SESSION['lang'] ?? 'en';
+if (!in_array($verifyLang, ['en','ru','tk'], true)) $verifyLang = 'en';
+if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], true)) {
+    $_SESSION['lang'] = (string)$_GET['lang'];
+    $target = '/verify' . (isset($_GET['code']) ? '?code=' . rawurlencode((string)$_GET['code']) : '');
+    header('Location: ' . $target, true, 303);
+    exit;
+}
+
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
@@ -88,7 +101,11 @@ if ($error !== null && http_response_code() !== 500) {
 <title>Проверка товара — TMDealer</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:30px 16px;background:#f3f7fb;color:#18334f;font-family:Arial,Helvetica,sans-serif}
+body:not(.workspace-body){margin:0;padding:30px 16px;background:#f3f7fb;color:#18334f;font-family:Arial,Helvetica,sans-serif}
+.workspace-body .verify-workspace-content{padding:28px 34px;max-width:1100px;margin:0 auto}
+.workspace-body .verify-workspace-content .header{display:none}
+.workspace-body .verify-workspace-content .container{max-width:760px;margin:0 auto}
+.workspace-body .verify-workspace-content .card{padding:30px}
 .container{max-width:680px;margin:45px auto}
 .header{text-align:center;margin-bottom:28px}
 .logo{font-size:30px;font-weight:800;color:#123d68}
@@ -116,6 +133,17 @@ h1{font-size:25px;margin:0 0 22px}
 .footer{text-align:center;color:#8291a2;font-size:12px;margin-top:22px}
 </style>
 </head>
+<?php if ($isBuyerWorkspace):
+    $workspaceTitle = 'Verify Product';
+    $workspaceActive = 'verify';
+    $workspaceUser = $viewer;
+    $workspaceIsBuyer = true;
+    $workspaceHasBusinessProfiles = false;
+    $workspaceHasRetailSeller = false;
+    require __DIR__ . '/includes/workspace-shell.php';
+?>
+<div class="verify-workspace-content">
+<?php else: ?>
 <body>
 <div class="container">
     <div class="header">
@@ -187,9 +215,6 @@ h1{font-size:25px;margin:0 0 22px}
             </div>
 
             <?php
-            require_once '/var/www/tmdealer/app/auth.php';
-            tm_start_session();
-            $viewer = tm_current_user();
             $buyerPurchase = null;
             if ($viewer && ($viewer['role'] ?? '') === 'user') {
                 $checkPurchase = $pdo->prepare("SELECT pp.id,pp.purchased_at FROM product_purchases pp JOIN product_codes pc ON pc.id=pp.product_code_id WHERE pc.code_value=:code AND pp.user_id=:uid LIMIT 1");
@@ -243,6 +268,11 @@ h1{font-size:25px;margin:0 0 22px}
     </main>
 
     <div class="footer">© <?= date('Y') ?> TMDealer</div>
+<?php if ($isBuyerWorkspace): ?>
+</div>
+<?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
+<?php else: ?>
 </div>
 </body>
+<?php endif; ?>
 </html>

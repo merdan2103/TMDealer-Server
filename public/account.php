@@ -29,7 +29,7 @@ $user = tm_require_login();
 $businessNotice = '';
 $businessError = '';
 $businessPdo = tm_db();
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['apply_business_profile','select_business_profile'], true)) {
+if (($user['role'] ?? '') !== 'user' && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['apply_business_profile','select_business_profile'], true)) {
     if (!tm_csrf_validate((string)($_POST['csrf_token'] ?? ''))) {
         $businessError = 'Недействительный CSRF-токен. Обновите страницу.';
     } else {
@@ -598,7 +598,15 @@ $workspaceLang = $lang;
     </style>
 </head>
 
-<?php require __DIR__ . '/includes/workspace-shell.php'; ?>
+<?php
+$workspaceTitle = ($user['role'] ?? '') === 'user' ? 'Account Settings' : 'TMDealer';
+$workspaceActive = ($user['role'] ?? '') === 'user' ? 'account' : 'account';
+$workspaceUser = $user;
+$workspaceIsBuyer = (($user['role'] ?? '') === 'user');
+$workspaceHasBusinessProfiles = !$workspaceIsBuyer;
+$workspaceHasRetailSeller = !$workspaceIsBuyer;
+require __DIR__ . '/includes/workspace-shell.php';
+?>
 <div class="container">
 
     <h1><?= account_h($t['title']) ?></h1>
@@ -669,7 +677,8 @@ $workspaceLang = $lang;
         </form>
     </section>
 
-    <section class="account-section" id="business-profiles" style="margin-top:24px">
+    <?php if (($user['role'] ?? '') !== 'user'): ?>
+<section class="account-section" id="business-profiles" style="margin-top:24px">
       <h2>Бизнес-профили</h2>
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
       <?php if ($businessError !== ''): ?><div class="notice error"><?=account_h($businessError)?></div><?php endif; ?>
@@ -715,6 +724,7 @@ $workspaceLang = $lang;
         </form>
       </details>
     </section>
+<?php endif; ?>
     <script>
     (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;const form=type.closest('form'),hasExistingDealer=form.dataset.existingDealer==='1',companyFields=form.querySelectorAll('[data-company-field]');function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';companyFields.forEach(field=>{field.readOnly=dealer&&hasExistingDealer;});}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
     </script>
