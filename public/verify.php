@@ -98,6 +98,25 @@ if ($isLookupForm) {
     }
 }
 
+// Record Buyer verification attempts without interrupting the product verification result.
+if ($isBuyerWorkspace && $code !== '' && preg_match('/^[A-Z0-9-]{5,100}$/', $code) && http_response_code() !== 500) {
+    try {
+        $historyPdo = (isset($pdo) && $pdo instanceof PDO) ? $pdo : tm_db();
+        $historyStmt = $historyPdo->prepare(
+            "INSERT INTO scan_history (user_id, product_id, code_value, result)
+             VALUES (:user_id, :product_id, :code_value, :result)"
+        );
+        $historyStmt->execute([
+            'user_id' => (int)$viewer['id'],
+            'product_id' => $product ? (int)$product['product_id'] : null,
+            'code_value' => $code,
+            'result' => $product ? 'found' : 'not_found'
+        ]);
+    } catch (Throwable $historyError) {
+        error_log('TMDealer Buyer verification history: ' . $historyError->getMessage());
+    }
+}
+
 if ($error !== null && http_response_code() !== 500) {
     http_response_code(404);
 }
