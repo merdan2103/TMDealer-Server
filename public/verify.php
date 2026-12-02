@@ -4,7 +4,16 @@ declare(strict_types=1);
 require_once '/var/www/tmdealer/app/auth.php';
 tm_start_session();
 $viewer = tm_current_user();
-$isBuyerWorkspace = $viewer && (($viewer['role'] ?? '') === 'user');
+$isBuyerWorkspace = false;
+if ($viewer && (($viewer['role'] ?? '') === 'user')) {
+    try {
+        $buyerProfileCheck = tm_db()->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+        $buyerProfileCheck->execute(['uid' => (int)$viewer['id']]);
+        $isBuyerWorkspace = !$buyerProfileCheck->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('TMDealer verify workspace role check: ' . $e->getMessage());
+    }
+}
 $verifyLang = $_SESSION['lang'] ?? 'en';
 if (!in_array($verifyLang, ['en','ru','tk'], true)) $verifyLang = 'en';
 if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], true)) {
@@ -139,8 +148,8 @@ h1{font-size:25px;margin:0 0 22px}
     $workspaceActive = 'verify';
     $workspaceUser = $viewer;
     $workspaceIsBuyer = true;
-    $workspaceHasBusinessProfiles = false;
-    $workspaceHasRetailSeller = false;
+    $workspaceHasBusinessProfiles = !$isBuyerWorkspace;
+    $workspaceHasRetailSeller = !$isBuyerWorkspace;
     require __DIR__ . '/includes/workspace-shell.php';
 ?>
 <div class="verify-workspace-content">
@@ -219,15 +228,15 @@ h1{font-size:25px;margin:0 0 22px}
 
             <?php
             $buyerPurchase = null;
-            if ($viewer && ($viewer['role'] ?? '') === 'user') {
+            if ($isBuyerWorkspace) {
                 $checkPurchase = $pdo->prepare("SELECT pp.id,pp.purchased_at FROM product_purchases pp JOIN product_codes pc ON pc.id=pp.product_code_id WHERE pc.code_value=:code AND pp.user_id=:uid LIMIT 1");
                 $checkPurchase->execute(['code'=>$code,'uid'=>(int)$viewer['id']]);
                 $buyerPurchase = $checkPurchase->fetch(PDO::FETCH_ASSOC) ?: null;
             }
             ?>
-            <?php if ($buyerPurchase): ?>
+            <?php if ($isBuyerWorkspace && $buyerPurchase): ?>
                 <div class="status">✓ Вы подтвердили покупку этого товара.</div>
-            <?php elseif ($viewer && ($viewer['role'] ?? '') === 'user'): ?>
+            <?php elseif ($isBuyerWorkspace): ?>
                 <button type="button" id="confirm-purchase" style="width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Я купил этот товар</button>
                 <div id="purchase-result" role="status" aria-live="polite"></div>
                 <script>
@@ -243,7 +252,7 @@ h1{font-size:25px;margin:0 0 22px}
                     } catch (error) { result.className='status error'; result.textContent=error.message; this.disabled=false; }
                 });
                 </script>
-            <?php else: ?>
+            <?php elseif (!$viewer): ?>
                 <div class="status">Чтобы подтвердить покупку, <a href="/login?return=<?=rawurlencode('/verify/'.$code)?>">войдите</a> или <a href="/register?return=<?=rawurlencode('/verify/'.$code)?>">создайте аккаунт</a>.</div>
             <?php endif; ?>
 
