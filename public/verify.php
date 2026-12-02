@@ -144,6 +144,7 @@ h1{font-size:25px;margin:0 0 22px}
     require __DIR__ . '/includes/workspace-shell.php';
 ?>
 <div class="verify-workspace-content">
+<div class="container">
 <?php else: ?>
 <body>
 <div class="container">
@@ -151,6 +152,7 @@ h1{font-size:25px;margin:0 0 22px}
         <div class="logo">TM<span>Dealer</span></div>
         <div class="subtitle">Национальная платформа цифровой маркировки</div>
     </div>
+<?php endif; ?>
 
     <main class="card">
         <?php if ($product): ?>
@@ -269,8 +271,8 @@ h1{font-size:25px;margin:0 0 22px}
     </main>
 
     <div class="footer">© <?= date('Y') ?> TMDealer</div>
-<?php endif; ?>
 <?php if ($isBuyerWorkspace): ?>
+</div>
 </div>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 <?php else: ?>
