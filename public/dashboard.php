@@ -397,7 +397,17 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='add_product
     }
 }
 
-$categories = $pdo->query("SELECT id, category_name FROM categories WHERE status='active' ORDER BY category_name")->fetchAll();
+$categoryLanguage = in_array($lang, ['en','ru','tk'], true) ? $lang : 'en';
+$categoriesStmt = $pdo->prepare("
+    SELECT c.id, COALESCE(ct.category_name, c.category_name) AS category_name
+    FROM categories c
+    LEFT JOIN category_translations ct
+      ON ct.category_id = c.id AND ct.language_code = :lang
+    WHERE c.status='active'
+    ORDER BY COALESCE(ct.category_name, c.category_name)
+");
+$categoriesStmt->execute(['lang' => $categoryLanguage]);
+$categories = $categoriesStmt->fetchAll(PDO::FETCH_ASSOC);
 $editProduct = null;
 if (isset($_GET['edit'])) { $ep=$pdo->prepare("SELECT * FROM products WHERE id=:pid AND manufacturer_id=:mid AND registered_by_profile_id=:profile AND status IN ('draft','pending','rejected') LIMIT 1"); $ep->execute(['pid'=>(int)$_GET['edit'],'mid'=>$manufacturerId,'profile'=>$businessProfileId]); $editProduct=$ep->fetch() ?: null; }
 $editImages=[];
