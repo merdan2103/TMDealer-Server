@@ -174,6 +174,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'logou
 }
 
 
+
+/* MULTILINGUAL PRODUCT CATEGORY MANAGEMENT */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] ?? ''), ['save_category','toggle_category'], true)) {
+    checkCsrf();
+    try {
+        $action = (string)$_POST['action'];
+        if ($action === 'toggle_category') {
+            $id = filter_var($_POST['category_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$id || $id < 1) throw new RuntimeException('Некорректный ID категории.');
+            $pdo->beginTransaction();
+            $st = $pdo->prepare("SELECT id,status FROM categories WHERE id=:id FOR UPDATE");
+            $st->execute(['id'=>$id]);
+            $category = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$category) throw new RuntimeException('Категория не найдена.');
+            $newStatus = $category['status'] === 'active' ? 'inactive' : 'active';
+            $pdo->prepare("UPDATE categories SET status=:status WHERE id=:id")->execute(['status'=>$newStatus,'id'=>$id]);
+            audit($pdo,$adminId,'category_status_changed','category',(int)$id,['status'=>$category['status']],['status'=>$newStatus]);
+            $pdo->commit();
+            $ok = $newStatus === 'active' ? 'Категория активирована.' : 'Категория отключена.';
+        } else {
+            $id = (int)($_POST['category_id'] ?? 0);
+            $nameEn = trim((string)($_POST['name_en'] ?? ''));
+            $nameRu = trim((string)($_POST['name_ru'] ?? ''));
+            $nameTk = trim((string)($_POST['name_tk'] ?? ''));
+            $slug = strtolower(trim((string)($_POST['slug'] ?? '')));
+            $parentId = (int)($_POST['parent_id'] ?? 0);
+            if ($nameEn === '' || $nameRu === '' || $nameTk === '') throw new RuntimeException('Заполните названия категории на всех трёх языках.');
+            if (mb_strlen($nameEn)>200 || mb_strlen($nameRu)>200 || mb_strlen($nameTk)>200) throw new RuntimeException('Название категории не должно превышать 200 символов.');
+            if ($slug === '') {
+                $ascii = iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$nameEn);
+                $slug = trim((string)preg_replace('/[^a-z0-9]+/','-',strtolower($ascii === false ? $nameEn : $ascii)), '-');
+            }
+            if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || strlen($slug)>200) throw new RuntimeException('Некорректный slug категории.');
+            if ($id > 0 && $parentId === $id) throw new RuntimeException('Категория не может быть родителем самой себе.');
+            $pdo->beginTransaction();
+            if ($parentId > 0) {
+                $st=$pdo->prepare("SELECT id FROM categories WHERE id=:id AND status='active' LIMIT 1 FOR UPDATE");
+                $st->execute(['id'=>$parentId]);
+                if (!$st->fetchColumn()) throw new RuntimeException('Родительская категория не найдена или отключена.');
+                if ($id > 0) {
+                    $st=$pdo->prepare("WITH RECURSIVE descendants AS (SELECT id FROM categories WHERE parent_id=:id UNION ALL SELECT c.id FROM categories c JOIN descendants d ON c.parent_id=d.id) SELECT id FROM descendants WHERE id=:parent LIMIT 1");
+                    $st->execute(['id'=>$id,'parent'=>$parentId]);
+                    if ($st->fetchColumn()) throw new RuntimeException('Нельзя переместить категорию внутрь её подкатегории.');
+                }
+            }
+            if ($id > 0) {
+                $st=$pdo->prepare("SELECT id FROM categories WHERE id=:id FOR UPDATE");
+                $st->execute(['id'=>$id]);
+                if (!$st->fetchColumn()) throw new RuntimeException('Категория не найдена.');
+                $pdo->prepare("UPDATE categories SET category_name=:name,slug=:slug,parent_id=:parent WHERE id=:id")
+                    ->execute(['name'=>$nameEn,'slug'=>$slug,'parent'=>$parentId ?: null,'id'=>$id]);
+                $categoryId=$id;
+            } else {
+                $pdo->prepare("INSERT INTO categories (category_name,slug,parent_id,status) VALUES (:name,:slug,:parent,'active')")
+                    ->execute(['name'=>$nameEn,'slug'=>$slug,'parent'=>$parentId ?: null]);
+                $categoryId=(int)$pdo->lastInsertId();
+            }
+            $upsert=$pdo->prepare("INSERT INTO category_translations (category_id,language_code,category_name) VALUES (:id,:lang,:name) ON DUPLICATE KEY UPDATE category_name=VALUES(category_name)");
+            foreach (['en'=>$nameEn,'ru'=>$nameRu,'tk'=>$nameTk] as $language=>$name) {
+                $upsert->execute(['id'=>$categoryId,'lang'=>$language,'name'=>$name]);
+            }
+            audit($pdo,$adminId,$id>0?'category_updated':'category_created','category',$categoryId,null,['name_en'=>$nameEn,'name_ru'=>$nameRu,'name_tk'=>$nameTk,'parent_id'=>$parentId ?: null,'slug'=>$slug]);
+            $pdo->commit();
+            $ok = $id>0 ? 'Категория обновлена.' : 'Категория добавлена.';
+        }
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $err = $e instanceof RuntimeException ? $e->getMessage() : 'Не удалось сохранить категорию. Проверьте slug и попробуйте снова.';
+        if (!($e instanceof RuntimeException)) error_log('TMDealer category management: '.$e->getMessage());
+    }
+}
+
 /* BUSINESS PROFILE APPLICATIONS: Manufacturer, Dealer and Retail Seller */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), ['approve_business_application','reject_business_application'], true)) {
     checkCsrf();
@@ -1270,7 +1342,7 @@ $salesStmt->execute($salesParams);
 $sales = $salesStmt->fetchAll(PDO::FETCH_ASSOC);
 
 $tab = (string)($_GET['tab'] ?? 'dashboard');
-if (!in_array($tab, ['dashboard', 'users', 'business_applications', 'products', 'sales', 'qr_orders'], true)) $tab = 'dashboard';
+if (!in_array($tab, ['dashboard', 'users', 'business_applications', 'products', 'categories', 'sales', 'qr_orders'], true)) $tab = 'dashboard';
 
 function navUrl(string $tab): string {
     return '/admin?tab=' . urlencode($tab);
@@ -1467,6 +1539,7 @@ th{color:#64748b;background:#f8fafc;white-space:nowrap}
 <a class="<?= $tab==='users'?'active':'' ?>" href="/admin?tab=users">Пользователи</a>
 <a class="<?= $tab==='business_applications'?'active':'' ?>" href="/admin?tab=business_applications">Заявки профилей</a>
 <a class="<?= $tab==='products'?'active':'' ?>" href="/admin?tab=products">Товары</a>
+<a class="<?= $tab==='categories'?'active':'' ?>" href="/admin?tab=categories">Категории</a>
 <a class="<?= $tab==='sales'?'active':'' ?>" href="/admin?tab=sales">Продажи</a>
 <a class="<?= $tab==='qr_orders'?'active':'' ?>" href="/admin?tab=qr_orders">QR batches / Print</a>
 </nav>
@@ -1696,6 +1769,56 @@ echo h(implode(', ', $userRoleLabels));
 <?php endforeach; ?>
 <?php if (!$businessApplications): ?><tr><td colspan="7">Заявок пока нет.</td></tr><?php endif; ?>
 </tbody></table></div></div>
+
+<?php elseif ($tab === 'categories'): ?>
+
+<?php
+$editCategoryId = (int)($_GET['edit_category'] ?? 0);
+$editCategory = null;
+if ($editCategoryId > 0) {
+    $st=$pdo->prepare("SELECT c.id,c.category_name,c.slug,c.parent_id,c.status,
+        (SELECT category_name FROM category_translations WHERE category_id=c.id AND language_code='en' LIMIT 1) AS name_en,
+        (SELECT category_name FROM category_translations WHERE category_id=c.id AND language_code='ru' LIMIT 1) AS name_ru,
+        (SELECT category_name FROM category_translations WHERE category_id=c.id AND language_code='tk' LIMIT 1) AS name_tk
+        FROM categories c WHERE c.id=:id LIMIT 1");
+    $st->execute(['id'=>$editCategoryId]); $editCategory=$st->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+$categoryRows=$pdo->query("SELECT c.id,c.category_name,c.slug,c.parent_id,c.status,p.category_name AS parent_name,
+    (SELECT category_name FROM category_translations WHERE category_id=c.id AND language_code='en' LIMIT 1) AS name_en,
+    (SELECT category_name FROM category_translations WHERE category_id=c.id AND language_code='ru' LIMIT 1) AS name_ru,
+    (SELECT category_name FROM category_translations WHERE category_id=c.id AND language_code='tk' LIMIT 1) AS name_tk
+    FROM categories c LEFT JOIN categories p ON p.id=c.parent_id
+    ORDER BY COALESCE(p.category_name,c.category_name),c.parent_id,c.category_name")->fetchAll(PDO::FETCH_ASSOC);
+$parentOptions=$pdo->query("SELECT id,category_name FROM categories WHERE status='active' ORDER BY category_name")->fetchAll(PDO::FETCH_ASSOC);
+?>
+<h1>Категории товаров</h1>
+<div class="muted">Управление категориями и подкатегориями. Названия обязательны на русском, английском и туркменском языках.</div>
+<section class="panel" style="margin-top:20px">
+<h2><?=$editCategory ? 'Редактировать категорию' : 'Добавить категорию'?></h2>
+<form method="post" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+<input type="hidden" name="csrf" value="<?=h(csrf())?>">
+<input type="hidden" name="action" value="save_category">
+<input type="hidden" name="category_id" value="<?=(int)($editCategory['id'] ?? 0)?>">
+<label>English name *<input name="name_en" maxlength="200" required value="<?=h($editCategory['name_en'] ?? $editCategory['category_name'] ?? '')?>"></label>
+<label>Русское название *<input name="name_ru" maxlength="200" required value="<?=h($editCategory['name_ru'] ?? '')?>"></label>
+<label>Türkmençe ady *<input name="name_tk" maxlength="200" required value="<?=h($editCategory['name_tk'] ?? '')?>"></label>
+<label>Slug (оставьте пустым для автоматического создания)<input name="slug" maxlength="200" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="network-equipment" value="<?=h($editCategory['slug'] ?? '')?>"></label>
+<label>Родительская категория<select name="parent_id"><option value="0">— Корневая категория —</option>
+<?php foreach($parentOptions as $parent): if((int)$parent['id']===(int)($editCategory['id']??0)) continue; ?>
+<option value="<?=(int)$parent['id']?>" <?=((int)($editCategory['parent_id']??0)===(int)$parent['id'])?'selected':''?>><?=h($parent['category_name'])?></option>
+<?php endforeach; ?></select></label>
+<div style="display:flex;align-items:end;gap:10px"><button type="submit"><?=$editCategory ? 'Сохранить изменения' : 'Добавить категорию'?></button><?php if($editCategory): ?><a href="/admin?tab=categories">Отмена</a><?php endif; ?></div>
+</form>
+</section>
+<section class="panel" style="margin-top:20px">
+<h2>Список категорий</h2>
+<div class="tablewrap"><table><thead><tr><th>ID</th><th>English</th><th>Русский</th><th>Türkmençe</th><th>Родитель</th><th>Статус</th><th>Действия</th></tr></thead><tbody>
+<?php foreach($categoryRows as $cat): ?>
+<tr><td><?=(int)$cat['id']?></td><td><?=h($cat['name_en'] ?: $cat['category_name'])?></td><td><?=h($cat['name_ru'] ?: '—')?></td><td><?=h($cat['name_tk'] ?: '—')?></td><td><?=h($cat['parent_name'] ?: '—')?></td><td><?=h($cat['status'])?></td><td><a href="/admin?tab=categories&edit_category=<?=(int)$cat['id']?>">Изменить</a><form method="post" style="display:inline" onsubmit="return confirm('Изменить статус категории?')"><input type="hidden" name="csrf" value="<?=h(csrf())?>"><input type="hidden" name="action" value="toggle_category"><input type="hidden" name="category_id" value="<?=(int)$cat['id']?>"><button type="submit"><?=($cat['status']==='active')?'Отключить':'Активировать'?></button></form></td></tr>
+<?php endforeach; ?>
+<?php if(!$categoryRows): ?><tr><td colspan="7">Категорий пока нет.</td></tr><?php endif; ?>
+</tbody></table></div>
+</section>
 
 <?php elseif ($tab === 'products'): ?>
 
