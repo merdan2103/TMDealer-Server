@@ -152,7 +152,7 @@ function buyer_h(mixed $value): string {
 @media(max-width:680px){.buyer-stats{grid-template-columns:1fr 1fr}.buyer-actions{grid-template-columns:1fr}.buyer-hero{padding:24px 20px}.buyer-stat{padding:16px}.buyer-stat-value{font-size:25px}}
 </style>
 </head>
-<?php require __DIR__ . '/includes/workspace-shell.php'; ?>
+<?php require __DIR__ . '/includes/buyer-workspace-shell.php'; ?>
 <section class="workspace-hero">
   <div>
     <div class="workspace-hero-eyebrow"><?=buyer_h($buyerText['eyebrow'])?></div>
