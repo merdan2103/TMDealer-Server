@@ -50,6 +50,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                 $brandId = $type === 'dealer' && $brandMode === 'existing' ? (int)($_POST['manufacturer_id'] ?? 0) : 0;
                 $brandName = trim((string)($_POST['new_brand_name'] ?? ''));
                 $brandReg = trim((string)($_POST['new_brand_registration_number'] ?? ''));
+                $companyTax = trim((string)($_POST['tax_number'] ?? ''));
+                $companyCountry = trim((string)($_POST['country'] ?? 'Turkmenistan')) ?: 'Turkmenistan';
+                $companyAddress = trim((string)($_POST['address'] ?? ''));
+                $companyContact = trim((string)($_POST['contact_person'] ?? $user['full_name']));
+                $companyEmail = trim((string)($_POST['company_email'] ?? $user['email']));
+                $companyPhone = trim((string)($_POST['company_phone'] ?? $user['phone']));
                 if ($company === '' || mb_strlen($company)>200) throw new RuntimeException('Укажите корректное название компании или магазина.');
                 if ($type === 'manufacturer' && $reg === '') throw new RuntimeException('Для Manufacturer необходим регистрационный номер.');
                 if ($type === 'dealer') {
@@ -68,6 +74,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                 $lockedAccount=$lock->fetch(PDO::FETCH_ASSOC);
                 if (!$lockedAccount) throw new RuntimeException('Пользователь не найден.');
                 if ($type === 'dealer' && !empty($lockedAccount['manufacturer_id'])) throw new RuntimeException('Аккаунт уже связан с брендом Manufacturer. Создание Dealer-профиля запрещено.');
+
+                // A dealer has one company identity and may represent multiple brands.
+                // Reuse the earliest approved dealer profile as the canonical company record.
+                $canonicalDealer = null;
+                if ($type === 'dealer') {
+                    $canonicalStmt = $businessPdo->prepare(
+                        "SELECT company_name,registration_number,tax_number,country,address,contact_person,email,phone
+                         FROM business_profiles
+                         WHERE user_id=:uid AND profile_type='dealer' AND status='approved'
+                         ORDER BY id ASC LIMIT 1 FOR UPDATE"
+                    );
+                    $canonicalStmt->execute(['uid'=>(int)$user['id']]);
+                    $canonicalDealer = $canonicalStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+
+                    if ($canonicalDealer) {
+                        $company = (string)$canonicalDealer['company_name'];
+                        $companyTax = (string)($canonicalDealer['tax_number'] ?? '');
+                        $companyCountry = (string)($canonicalDealer['country'] ?? 'Turkmenistan');
+                        $companyAddress = (string)($canonicalDealer['address'] ?? '');
+                        $companyContact = (string)($canonicalDealer['contact_person'] ?? $user['full_name']);
+                        $companyEmail = (string)($canonicalDealer['email'] ?? $user['email']);
+                        $companyPhone = (string)($canonicalDealer['phone'] ?? '');
+                    } else {
+                        $pendingStmt = $businessPdo->prepare(
+                            "SELECT id FROM business_profiles
+                             WHERE user_id=:uid AND profile_type='dealer' AND status='pending'
+                             LIMIT 1 FOR UPDATE"
+                        );
+                        $pendingStmt->execute(['uid'=>(int)$user['id']]);
+                        if ($pendingStmt->fetchColumn()) {
+                            throw new RuntimeException('У вас уже есть заявка Dealer на рассмотрении. Дождитесь решения администратора.');
+                        }
+                    }
+                }
+
                 if (in_array($type, ['manufacturer','dealer'], true)) {
                     $opposite = $type === 'manufacturer' ? 'dealer' : 'manufacturer';
                     $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:opposite AND status IN ('pending','approved','suspended') LIMIT 1");
@@ -79,14 +120,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                         if ($st->fetchColumn()) throw new RuntimeException('У аккаунта уже есть заявка или профиль Manufacturer. Повторная регистрация бренда запрещена.');
                     }
                 }
-                $st=$businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=:brand AND status IN ('pending','approved','suspended') LIMIT 1");
-                $st->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId]);
-                if ($st->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
+                if ($type === 'dealer' && $brandMode === 'existing') {
+                    $duplicate = $businessPdo->prepare(
+                        "SELECT id FROM business_profiles
+                         WHERE user_id=:uid AND profile_type='dealer' AND manufacturer_id=:brand
+                           AND status IN ('pending','approved','suspended') LIMIT 1"
+                    );
+                    $duplicate->execute(['uid'=>(int)$user['id'],'brand'=>$brandId]);
+                    if ($duplicate->fetchColumn()) throw new RuntimeException('Этот бренд уже добавлен в профиль дилера или ожидает рассмотрения.');
+                } elseif ($type === 'dealer' && $brandMode === 'new') {
+                    $duplicate = $businessPdo->prepare(
+                        "SELECT id FROM business_applications
+                         WHERE applicant_user_id=:uid AND application_type='dealer' AND status='pending'
+                           AND JSON_UNQUOTE(JSON_EXTRACT(submitted_data,'$.brand_registration_number'))=:reg
+                         LIMIT 1"
+                    );
+                    $duplicate->execute(['uid'=>(int)$user['id'],'reg'=>$brandReg]);
+                    if ($duplicate->fetchColumn()) throw new RuntimeException('Заявка на бренд с таким регистрационным номером уже ожидает рассмотрения.');
+                } elseif ($type !== 'dealer') {
+                    $duplicate = $businessPdo->prepare(
+                        "SELECT id FROM business_profiles
+                         WHERE user_id=:uid AND profile_type=:type AND status IN ('pending','approved','suspended')
+                         LIMIT 1"
+                    );
+                    $duplicate->execute(['uid'=>(int)$user['id'],'type'=>$type]);
+                    if ($duplicate->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
+                }
+
                 $profileReg = $type === 'manufacturer' ? $reg : '';
                 $ins=$businessPdo->prepare("INSERT INTO business_profiles (user_id,profile_type,manufacturer_id,company_name,registration_number,tax_number,country,address,contact_person,email,phone,status) VALUES (:uid,:type,:brand,:company,:reg,:tax,:country,:address,:contact,:email,:phone,'pending')");
-                $ins->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null,'company'=>$company,'reg'=>$profileReg ?: null,'tax'=>trim((string)($_POST['tax_number']??'')) ?: null,'country'=>trim((string)($_POST['country']??'Turkmenistan')) ?: 'Turkmenistan','address'=>trim((string)($_POST['address']??'')) ?: null,'contact'=>trim((string)($_POST['contact_person']??$user['full_name'])) ?: null,'email'=>trim((string)($_POST['company_email']??$user['email'])) ?: null,'phone'=>trim((string)($_POST['company_phone']??$user['phone'])) ?: null]);
+                $ins->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId ?: null,'company'=>$company,'reg'=>$profileReg ?: null,'tax'=>$companyTax ?: null,'country'=>$companyCountry,'address'=>$companyAddress ?: null,'contact'=>$companyContact ?: null,'email'=>$companyEmail ?: null,'phone'=>$companyPhone ?: null]);
                 $pid=(int)$businessPdo->lastInsertId();
-                $data=['company_name'=>$company,'registration_number'=>$profileReg,'tax_number'=>trim((string)($_POST['tax_number']??'')),'country'=>trim((string)($_POST['country']??'Turkmenistan')),'address'=>trim((string)($_POST['address']??'')),'contact_person'=>trim((string)($_POST['contact_person']??$user['full_name'])),'email'=>trim((string)($_POST['company_email']??$user['email'])),'phone'=>trim((string)($_POST['company_phone']??$user['phone']))];
+                $data=['company_name'=>$company,'registration_number'=>$profileReg,'tax_number'=>$companyTax,'country'=>$companyCountry,'address'=>$companyAddress,'contact_person'=>$companyContact,'email'=>$companyEmail,'phone'=>$companyPhone];
                 if ($type === 'dealer' && $brandMode === 'new') {
                     $data['brand_application'] = true;
                     $data['brand_company_name'] = $brandName;
