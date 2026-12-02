@@ -4,7 +4,18 @@ declare(strict_types=1);
 require_once '/var/www/tmdealer/app/auth.php';
 tm_start_session();
 $viewer = tm_current_user();
-$isBuyerWorkspace = $viewer && (($viewer['role'] ?? '') === 'user');
+$isBuyerWorkspace = false;
+$hasRetailSellerProfile = false;
+if ($viewer) {
+    try {
+        $sellerProfileCheck = tm_db()->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+        $sellerProfileCheck->execute(['uid' => (int)$viewer['id']]);
+        $hasRetailSellerProfile = (bool)$sellerProfileCheck->fetchColumn();
+        $isBuyerWorkspace = (($viewer['role'] ?? '') === 'user') && !$hasRetailSellerProfile;
+    } catch (Throwable $e) {
+        error_log('TMDealer verify workspace role check: ' . $e->getMessage());
+    }
+}
 $verifyLang = $_SESSION['lang'] ?? 'en';
 if (!in_array($verifyLang, ['en','ru','tk'], true)) $verifyLang = 'en';
 if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], true)) {
@@ -89,6 +100,25 @@ if ($isLookupForm) {
     }
 }
 
+// Record Buyer verification attempts without interrupting the product verification result.
+if ($isBuyerWorkspace && $code !== '' && preg_match('/^[A-Z0-9-]{5,100}$/', $code) && http_response_code() !== 500) {
+    try {
+        $historyPdo = (isset($pdo) && $pdo instanceof PDO) ? $pdo : tm_db();
+        $historyStmt = $historyPdo->prepare(
+            "INSERT INTO scan_history (user_id, product_id, code_value, result)
+             VALUES (:user_id, :product_id, :code_value, :result)"
+        );
+        $historyStmt->execute([
+            'user_id' => (int)$viewer['id'],
+            'product_id' => $product ? (int)$product['product_id'] : null,
+            'code_value' => $code,
+            'result' => $product ? 'found' : 'not_found'
+        ]);
+    } catch (Throwable $historyError) {
+        error_log('TMDealer Buyer verification history: ' . $historyError->getMessage());
+    }
+}
+
 if ($error !== null && http_response_code() !== 500) {
     http_response_code(404);
 }
@@ -134,13 +164,13 @@ h1{font-size:25px;margin:0 0 22px}
 .footer{text-align:center;color:#8291a2;font-size:12px;margin-top:22px}
 </style>
 </head>
-<?php if ($isBuyerWorkspace):
+<?php if ($viewer):
     $workspaceTitle = 'Verify Product';
     $workspaceActive = 'verify';
     $workspaceUser = $viewer;
-    $workspaceIsBuyer = true;
-    $workspaceHasBusinessProfiles = false;
-    $workspaceHasRetailSeller = false;
+    $workspaceIsBuyer = $isBuyerWorkspace;
+    $workspaceHasBusinessProfiles = !$isBuyerWorkspace;
+    $workspaceHasRetailSeller = $hasRetailSellerProfile;
     require __DIR__ . '/includes/workspace-shell.php';
 ?>
 <div class="verify-workspace-content">
@@ -219,15 +249,15 @@ h1{font-size:25px;margin:0 0 22px}
 
             <?php
             $buyerPurchase = null;
-            if ($viewer && ($viewer['role'] ?? '') === 'user') {
+            if ($isBuyerWorkspace) {
                 $checkPurchase = $pdo->prepare("SELECT pp.id,pp.purchased_at FROM product_purchases pp JOIN product_codes pc ON pc.id=pp.product_code_id WHERE pc.code_value=:code AND pp.user_id=:uid LIMIT 1");
                 $checkPurchase->execute(['code'=>$code,'uid'=>(int)$viewer['id']]);
                 $buyerPurchase = $checkPurchase->fetch(PDO::FETCH_ASSOC) ?: null;
             }
             ?>
-            <?php if ($buyerPurchase): ?>
+            <?php if ($isBuyerWorkspace && $buyerPurchase): ?>
                 <div class="status">✓ Вы подтвердили покупку этого товара.</div>
-            <?php elseif ($viewer && ($viewer['role'] ?? '') === 'user'): ?>
+            <?php elseif ($isBuyerWorkspace): ?>
                 <button type="button" id="confirm-purchase" style="width:100%;padding:14px;border:0;border-radius:8px;background:#087f83;color:#fff;font-size:16px;font-weight:700;cursor:pointer">Я купил этот товар</button>
                 <div id="purchase-result" role="status" aria-live="polite"></div>
                 <script>
@@ -243,7 +273,7 @@ h1{font-size:25px;margin:0 0 22px}
                     } catch (error) { result.className='status error'; result.textContent=error.message; this.disabled=false; }
                 });
                 </script>
-            <?php else: ?>
+            <?php elseif (!$viewer): ?>
                 <div class="status">Чтобы подтвердить покупку, <a href="/login?return=<?=rawurlencode('/verify/'.$code)?>">войдите</a> или <a href="/register?return=<?=rawurlencode('/verify/'.$code)?>">создайте аккаунт</a>.</div>
             <?php endif; ?>
 
@@ -271,7 +301,7 @@ h1{font-size:25px;margin:0 0 22px}
     </main>
 
     <div class="footer">© <?= date('Y') ?> TMDealer</div>
-<?php if ($isBuyerWorkspace): ?>
+<?php if ($viewer): ?>
 </div>
 </div>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>

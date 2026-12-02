@@ -1,5 +1,5 @@
 <?php
-/** Shared navigation frame for account and retail-seller workspaces. */
+/** Shared navigation frame for Buyer, Retail Seller, and business workspaces. */
 $workspaceTitle = $workspaceTitle ?? 'TMDealer';
 $workspaceActive = $workspaceActive ?? 'account';
 $workspaceUser = $workspaceUser ?? ($user ?? $u ?? []);
@@ -21,14 +21,14 @@ $workspaceText = [
     <?php if (!empty($workspaceIsBuyer)): ?>
       <a class="<?= $workspaceActive==='buyer'?'active':'' ?>" href="/dashboard"><span>⌂</span><?=htmlspecialchars($workspaceText['buyer_dashboard'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
       <a class="<?= $workspaceActive==='verify'?'active':'' ?>" href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
-      <a href="/dashboard#scans"><span>▤</span><?=htmlspecialchars($workspaceText['scan_history'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
-      <a href="/dashboard#purchases"><span>▣</span><?=htmlspecialchars($workspaceText['purchase_history'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+      <a class="<?= $workspaceActive==='scans'?'active':'' ?>" href="/dashboard?view=scans"><span>▤</span><?=htmlspecialchars($workspaceText['scan_history'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+      <a class="<?= $workspaceActive==='purchases'?'active':'' ?>" href="/dashboard?view=purchases"><span>▣</span><?=htmlspecialchars($workspaceText['purchase_history'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
       <a class="<?= $workspaceActive==='account'?'active':'' ?>" href="/account#account-settings"><span>⚙</span><?=htmlspecialchars($workspaceText['account'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
     <?php else: ?>
       <a class="<?= $workspaceActive==='account'?'active':'' ?>" href="/account#account-settings"><span>⚙</span><?=htmlspecialchars($workspaceText['account'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
       <?php if (!empty($workspaceHasBusinessProfiles)): ?><a class="<?= $workspaceActive==='profiles'?'active':'' ?>" href="/account#business-profiles"><span>▧</span><?=htmlspecialchars($workspaceText['profiles'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a><?php endif; ?>
       <?php if (!empty($workspaceHasRetailSeller)): ?><a class="<?= $workspaceActive==='retail'?'active':'' ?>" href="/retail-seller"><span>▣</span><?=htmlspecialchars($workspaceText['retail'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a><?php endif; ?>
-      <a href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+      <a class="<?= $workspaceActive==='verify'?'active':'' ?>" href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
     <?php endif; ?>
   </nav>
   <div class="workspace-sidebar-foot">TMDealer<br><?=htmlspecialchars($workspaceText['footer'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></div>

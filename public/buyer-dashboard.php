@@ -7,7 +7,17 @@ declare(strict_types=1);
  */
 $lang = $_SESSION['lang'] ?? 'en';
 if (!in_array($lang, ['en','ru','tk'], true)) $lang = 'en';
+if (!isset($user) || !is_array($user) || ($user['role'] ?? '') !== 'user') {
+    http_response_code(403);
+    exit('Buyer account required');
+}
 $pdo = tm_db();
+$buyerProfileCheck = $pdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+$buyerProfileCheck->execute(['uid' => (int)$user['id']]);
+if ($buyerProfileCheck->fetchColumn()) {
+    header('Location: /retail-seller', true, 303);
+    exit;
+}
 $buyerId = (int)$user['id'];
 
 $buyerText = [
@@ -58,6 +68,10 @@ $buyerText = [
     ]
 ][$lang];
 
+$buyerView = (string)($_GET['view'] ?? 'overview');
+if (!in_array($buyerView, ['overview', 'scans', 'purchases'], true)) $buyerView = 'overview';
+$historyLimit = $buyerView === 'overview' ? 5 : 100;
+
 $scanRows = [];
 $purchaseRows = [];
 $scanCount = 0;
@@ -79,7 +93,7 @@ try {
         LEFT JOIN products p ON p.id = sh.product_id
         LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
         WHERE sh.user_id = :uid
-        ORDER BY sh.scanned_at DESC, sh.id DESC LIMIT 5");
+        ORDER BY sh.scanned_at DESC, sh.id DESC LIMIT {$historyLimit}");
     $st->execute(['uid'=>$buyerId]);
     $scanRows = $st->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
@@ -97,15 +111,15 @@ try {
         LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
         LEFT JOIN product_codes pc ON pc.id = pp.product_code_id
         WHERE pp.user_id = :uid
-        ORDER BY pp.purchased_at DESC, pp.id DESC LIMIT 5");
+        ORDER BY pp.purchased_at DESC, pp.id DESC LIMIT {$historyLimit}");
     $st->execute(['uid'=>$buyerId]);
     $purchaseRows = $st->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) {
     error_log('TMDealer buyer dashboard purchases: '.$e->getMessage());
 }
 
-$workspaceTitle = $buyerText['title'];
-$workspaceActive = 'buyer';
+$workspaceTitle = $buyerView === 'scans' ? $buyerText['scan_history'] : ($buyerView === 'purchases' ? $buyerText['purchase_history'] : $buyerText['title']);
+$workspaceActive = $buyerView === 'overview' ? 'buyer' : $buyerView;
 $workspaceUser = $user;
 $workspaceIsBuyer = true;
 $workspaceHasBusinessProfiles = false;
@@ -153,6 +167,7 @@ function buyer_h(mixed $value): string {
 </style>
 </head>
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
+<?php if ($buyerView === 'overview'): ?>
 <section class="workspace-hero">
   <div>
     <div class="workspace-hero-eyebrow"><?=buyer_h($buyerText['eyebrow'])?></div>
@@ -161,21 +176,21 @@ function buyer_h(mixed $value): string {
     <div class="workspace-hero-badges"><span class="workspace-role-badge"><?=buyer_h($buyerText['role'])?></span></div>
   </div>
 </section>
-
 <section class="buyer-stats" aria-label="Buyer activity statistics">
   <article class="buyer-stat"><div class="buyer-stat-label"><?=buyer_h($buyerText['scans'])?></div><div class="buyer-stat-value"><?=number_format($scanCount)?></div></article>
   <article class="buyer-stat"><div class="buyer-stat-label"><?=buyer_h($buyerText['verified'])?></div><div class="buyer-stat-value"><?=number_format($foundCount)?></div></article>
   <article class="buyer-stat"><div class="buyer-stat-label"><?=buyer_h($buyerText['purchases'])?></div><div class="buyer-stat-value"><?=number_format($purchaseCount)?></div></article>
 </section>
-
 <div class="buyer-section-title"><h2><?=buyer_h($buyerText['quick'])?></h2></div>
 <section class="buyer-actions">
   <a class="buyer-action" href="/verify"><span class="buyer-action-icon">⌕</span><strong><?=buyer_h($buyerText['verify'])?></strong><span><?=buyer_h($buyerText['verify_desc'])?></span></a>
-  <a class="buyer-action" href="#scans"><span class="buyer-action-icon">▤</span><strong><?=buyer_h($buyerText['scan_history'])?></strong><span><?=buyer_h($buyerText['scan_desc'])?></span></a>
-  <a class="buyer-action" href="#purchases"><span class="buyer-action-icon">▣</span><strong><?=buyer_h($buyerText['purchase_history'])?></strong><span><?=buyer_h($buyerText['purchase_desc'])?></span></a>
+  <a class="buyer-action" href="/dashboard?view=scans"><span class="buyer-action-icon">▤</span><strong><?=buyer_h($buyerText['scan_history'])?></strong><span><?=buyer_h($buyerText['scan_desc'])?></span></a>
+  <a class="buyer-action" href="/dashboard?view=purchases"><span class="buyer-action-icon">▣</span><strong><?=buyer_h($buyerText['purchase_history'])?></strong><span><?=buyer_h($buyerText['purchase_desc'])?></span></a>
 </section>
+<?php endif; ?>
 
-<div class="buyer-section-title" id="scans"><h2><?=buyer_h($buyerText['recent_scans'])?></h2></div>
+<?php if ($buyerView === 'overview' || $buyerView === 'scans'): ?>
+<div class="buyer-section-title"><h2><?=buyer_h($buyerView === 'scans' ? $buyerText['scan_history'] : $buyerText['recent_scans'])?></h2><?php if ($buyerView === 'overview'): ?><a class="buyer-account-link" href="/dashboard?view=scans"><?=buyer_h($buyerText['view_all'])?> →</a><?php endif; ?></div>
 <section class="buyer-panel">
 <?php if (!$scanRows): ?>
   <div class="buyer-empty"><?=buyer_h($buyerText['no_scans'])?></div>
@@ -187,8 +202,10 @@ function buyer_h(mixed $value): string {
   </tbody></table></div>
 <?php endif; ?>
 </section>
+<?php endif; ?>
 
-<div class="buyer-section-title" id="purchases"><h2><?=buyer_h($buyerText['recent_purchases'])?></h2></div>
+<?php if ($buyerView === 'overview' || $buyerView === 'purchases'): ?>
+<div class="buyer-section-title"><h2><?=buyer_h($buyerView === 'purchases' ? $buyerText['purchase_history'] : $buyerText['recent_purchases'])?></h2><?php if ($buyerView === 'overview'): ?><a class="buyer-account-link" href="/dashboard?view=purchases"><?=buyer_h($buyerText['view_all'])?> →</a><?php endif; ?></div>
 <section class="buyer-panel">
 <?php if (!$purchaseRows): ?>
   <div class="buyer-empty"><?=buyer_h($buyerText['no_purchases'])?></div>
@@ -200,6 +217,6 @@ function buyer_h(mixed $value): string {
   </tbody></table></div>
 <?php endif; ?>
 </section>
-<div class="buyer-section-title"><a class="buyer-account-link" href="/account#account-settings"><?=buyer_h($buyerText['account'])?> →</a></div>
+<?php endif; ?>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 </html>
