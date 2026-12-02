@@ -599,12 +599,11 @@ $workspaceLang = $lang;
 </head>
 
 <?php
-$workspaceTitle = ($user['role'] ?? '') === 'user' ? 'Account Settings' : 'TMDealer';
-$workspaceActive = ($user['role'] ?? '') === 'user' ? 'account' : 'account';
+$workspaceTitle = 'Account Settings';
+$workspaceActive = 'account';
 $workspaceUser = $user;
-$workspaceIsBuyer = (($user['role'] ?? '') === 'user');
+$workspaceIsBuyer = (($user['role'] ?? '') === 'user') && !$workspaceHasRetailSeller;
 $workspaceHasBusinessProfiles = !$workspaceIsBuyer;
-$workspaceHasRetailSeller = !$workspaceIsBuyer;
 require __DIR__ . '/includes/workspace-shell.php';
 ?>
 <div class="container">
