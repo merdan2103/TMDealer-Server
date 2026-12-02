@@ -20,7 +20,7 @@ $workspaceText = [
   <nav class="workspace-nav" aria-label="Main navigation">
     <?php if (!empty($workspaceIsBuyer)): ?>
       <a class="<?= $workspaceActive==='buyer'?'active':'' ?>" href="/dashboard"><span>⌂</span><?=htmlspecialchars($workspaceText['buyer_dashboard'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
-      <a href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
+      <a class="<?= $workspaceActive==='verify'?'active':'' ?>" href="/verify"><span>⌕</span><?=htmlspecialchars($workspaceText['verify'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
       <a href="/dashboard#scans"><span>▤</span><?=htmlspecialchars($workspaceText['scan_history'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
       <a href="/dashboard#purchases"><span>▣</span><?=htmlspecialchars($workspaceText['purchase_history'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
       <a class="<?= $workspaceActive==='account'?'active':'' ?>" href="/account#account-settings"><span>⚙</span><?=htmlspecialchars($workspaceText['account'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8')?></a>
