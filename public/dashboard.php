@@ -11,6 +11,12 @@ if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], tr
     $_SESSION['lang'] = (string)$_GET['lang']; header('Location: /dashboard'); exit;
 }
 
+// Ordinary buyers use their own workspace; business-role routing remains unchanged.
+if (($user['role'] ?? '') === 'user') {
+    require __DIR__ . '/buyer-dashboard.php';
+    exit;
+}
+
 $pdo = tm_db();
 $activeProfileId=(int)($_SESSION['active_business_profile_id']??0);
 $profileStmt=$pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.id=:pid AND bp.user_id=:uid AND bp.status='approved' LIMIT 1");
