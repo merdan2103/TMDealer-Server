@@ -26,6 +26,11 @@ try {
     }
 
     $db = tm_db();
+    $buyerProfileCheck = $db->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+    $buyerProfileCheck->execute(['uid' => (int)$user['id']]);
+    if ($buyerProfileCheck->fetchColumn()) {
+        api_json_response(403, ['success' => false, 'message' => 'Retail Seller accounts cannot confirm purchases']);
+    }
     $db->beginTransaction();
 
     // Lock the QR row shared with sell.php to serialize both operations.
