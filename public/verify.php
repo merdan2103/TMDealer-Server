@@ -99,6 +99,7 @@ if ($error !== null && http_response_code() !== 500) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Проверка товара — TMDealer</title>
+<link rel="stylesheet" href="/assets/role-workspace.css">
 <style>
 *{box-sizing:border-box}
 body:not(.workspace-body){margin:0;padding:30px 16px;background:#f3f7fb;color:#18334f;font-family:Arial,Helvetica,sans-serif}
