@@ -8,7 +8,7 @@ $u=tm_current_user(); if(!$u||($u['role']??'')!=='user')jp(401,['success'=>false
 if(!tm_csrf_validate((string)($_SERVER['HTTP_X_CSRF_TOKEN']??'')))jp(403,['success'=>false,'message'=>'Invalid CSRF token']);
 $x=json_decode(file_get_contents('php://input')?:'{}',true);$code=is_array($x)?trim((string)($x['code']??'')):'';
 if(!preg_match('/^[A-Z0-9-]{5,100}$/',$code))jp(422,['success'=>false,'message'=>'Invalid QR code']);
-$db=tm_db();try{$db->beginTransaction();
+$db=tm_db();try{$buyerProfileCheck=$db->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");$buyerProfileCheck->execute(['uid'=>(int)$u['id']]);if($buyerProfileCheck->fetchColumn())jp(403,['success'=>false,'message'=>'Retail Seller accounts cannot confirm purchases']);$db->beginTransaction();
 $q=$db->prepare("SELECT id,product_id,code_type,sold_at FROM product_codes WHERE code_value=:c LIMIT 1 FOR UPDATE");$q->execute(['c'=>$code]);$qr=$q->fetch(PDO::FETCH_ASSOC);
 if(!$qr||strtoupper((string)$qr['code_type'])!=='QR'){$db->rollBack();jp(404,['success'=>false,'message'=>'QR code not found']);}
 if($qr['sold_at']!==null){$db->rollBack();jp(409,['success'=>false,'already_used'=>true,'message'=>'QR code already used']);}
