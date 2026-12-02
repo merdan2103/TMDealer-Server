@@ -194,6 +194,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), 
             if (!$lockedUser) throw new RuntimeException('Аккаунт заявителя не найден.');
             $brandId = $app['manufacturer_id'] !== null ? (int)$app['manufacturer_id'] : null;
 
+            // Additional dealer brand profiles must retain the company's canonical details.
+            $dealerCompany = null;
+            if ($app['profile_type'] === 'dealer') {
+                $companyStmt = $pdo->prepare(
+                    "SELECT company_name,registration_number,tax_number,country,address,contact_person,email,phone
+                     FROM business_profiles
+                     WHERE user_id=:uid AND profile_type='dealer' AND status='approved' AND id<>:pid
+                     ORDER BY id ASC LIMIT 1 FOR UPDATE"
+                );
+                $companyStmt->execute(['uid'=>$app['applicant_user_id'],'pid'=>$app['profile_id']]);
+                $dealerCompany = $companyStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            }
+
             if (in_array($app['profile_type'],['manufacturer','dealer'],true)) {
                 $opposite=$app['profile_type']==='manufacturer'?'dealer':'manufacturer';
                 $check=$pdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:opposite AND status IN ('pending','approved','suspended') AND id<>:pid LIMIT 1");
@@ -247,6 +260,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), 
                 $st=$pdo->prepare("SELECT id FROM manufacturers WHERE id=:id AND status='approved'");
                 $st->execute(['id'=>$brandId]);
                 if (!$st->fetchColumn()) throw new RuntimeException('Выбранный бренд не одобрен или не существует.');
+            }
+
+            if ($app['profile_type'] === 'dealer' && $dealerCompany) {
+                $pdo->prepare(
+                    "UPDATE business_profiles
+                     SET company_name=:company,registration_number=:reg,tax_number=:tax,country=:country,
+                         address=:address,contact_person=:contact,email=:email,phone=:phone
+                     WHERE id=:pid"
+                )->execute([
+                    'company'=>$dealerCompany['company_name'],
+                    'reg'=>$dealerCompany['registration_number'],
+                    'tax'=>$dealerCompany['tax_number'],
+                    'country'=>$dealerCompany['country'],
+                    'address'=>$dealerCompany['address'],
+                    'contact'=>$dealerCompany['contact_person'],
+                    'email'=>$dealerCompany['email'],
+                    'phone'=>$dealerCompany['phone'],
+                    'pid'=>$app['profile_id']
+                ]);
             }
 
             $pdo->prepare("UPDATE business_profiles SET manufacturer_id=:brand,status='approved',reviewed_by=:admin,reviewed_at=NOW(),rejection_reason=NULL WHERE id=:pid")->execute(['brand'=>$brandId,'admin'=>$adminId,'pid'=>$app['profile_id']]);
@@ -930,7 +962,7 @@ $users = $userStmt->fetchAll(PDO::FETCH_ASSOC);
 /* BUSINESS PROFILE APPLICATION QUEUE */
 $businessApplications = [];
 try {
-    $businessApplications = $pdo->query("SELECT ba.id,ba.application_type,ba.status,ba.created_at,ba.review_comment,ba.manufacturer_id,JSON_UNQUOTE(JSON_EXTRACT(ba.submitted_data,'$.brand_company_name')) AS proposed_brand_name,bp.id AS profile_id,bp.company_name,bp.registration_number,bp.country,bp.contact_person,bp.email,bp.phone,u.full_name AS applicant_name,u.username AS applicant_username,m.company_name AS brand_name FROM business_applications ba JOIN business_profiles bp ON bp.id=ba.profile_id JOIN users u ON u.id=ba.applicant_user_id LEFT JOIN manufacturers m ON m.id=ba.manufacturer_id ORDER BY FIELD(ba.status,'pending','rejected','approved','withdrawn'),ba.created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
+    $businessApplications = $pdo->query("SELECT ba.id,ba.application_type,ba.status,ba.created_at,ba.review_comment,ba.manufacturer_id,JSON_UNQUOTE(JSON_EXTRACT(ba.submitted_data,'$.brand_company_name')) AS proposed_brand_name,bp.id AS profile_id,CASE WHEN ba.application_type='dealer' THEN COALESCE(cbp.company_name,bp.company_name) ELSE bp.company_name END AS company_name,bp.registration_number,CASE WHEN ba.application_type='dealer' THEN COALESCE(cbp.country,bp.country) ELSE bp.country END AS country,CASE WHEN ba.application_type='dealer' THEN COALESCE(cbp.contact_person,bp.contact_person) ELSE bp.contact_person END AS contact_person,CASE WHEN ba.application_type='dealer' THEN COALESCE(cbp.email,bp.email) ELSE bp.email END AS email,CASE WHEN ba.application_type='dealer' THEN COALESCE(cbp.phone,bp.phone) ELSE bp.phone END AS phone,u.full_name AS applicant_name,u.username AS applicant_username,m.company_name AS brand_name FROM business_applications ba JOIN business_profiles bp ON bp.id=ba.profile_id JOIN users u ON u.id=ba.applicant_user_id LEFT JOIN (SELECT user_id,MIN(id) AS id FROM business_profiles WHERE profile_type='dealer' AND status='approved' GROUP BY user_id) dc ON dc.user_id=ba.applicant_user_id LEFT JOIN business_profiles cbp ON cbp.id=dc.id LEFT JOIN manufacturers m ON m.id=ba.manufacturer_id ORDER BY FIELD(ba.status,'pending','rejected','approved','withdrawn'),ba.created_at DESC")->fetchAll(PDO::FETCH_ASSOC);
 } catch (Throwable $e) { error_log('TMDealer business applications query: '.$e->getMessage()); }
 
 /* PRODUCT SECTION */
