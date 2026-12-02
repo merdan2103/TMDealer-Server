@@ -5,11 +5,13 @@ require_once '/var/www/tmdealer/app/auth.php';
 tm_start_session();
 $viewer = tm_current_user();
 $isBuyerWorkspace = false;
-if ($viewer && (($viewer['role'] ?? '') === 'user')) {
+$hasRetailSellerProfile = false;
+if ($viewer) {
     try {
-        $buyerProfileCheck = tm_db()->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
-        $buyerProfileCheck->execute(['uid' => (int)$viewer['id']]);
-        $isBuyerWorkspace = !$buyerProfileCheck->fetchColumn();
+        $sellerProfileCheck = tm_db()->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+        $sellerProfileCheck->execute(['uid' => (int)$viewer['id']]);
+        $hasRetailSellerProfile = (bool)$sellerProfileCheck->fetchColumn();
+        $isBuyerWorkspace = (($viewer['role'] ?? '') === 'user') && !$hasRetailSellerProfile;
     } catch (Throwable $e) {
         error_log('TMDealer verify workspace role check: ' . $e->getMessage());
     }
@@ -168,7 +170,7 @@ h1{font-size:25px;margin:0 0 22px}
     $workspaceUser = $viewer;
     $workspaceIsBuyer = $isBuyerWorkspace;
     $workspaceHasBusinessProfiles = !$isBuyerWorkspace;
-    $workspaceHasRetailSeller = !$isBuyerWorkspace;
+    $workspaceHasRetailSeller = $hasRetailSellerProfile;
     require __DIR__ . '/includes/workspace-shell.php';
 ?>
 <div class="verify-workspace-content">
