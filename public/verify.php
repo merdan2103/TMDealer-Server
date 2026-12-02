@@ -143,11 +143,11 @@ h1{font-size:25px;margin:0 0 22px}
 .footer{text-align:center;color:#8291a2;font-size:12px;margin-top:22px}
 </style>
 </head>
-<?php if ($isBuyerWorkspace):
+<?php if ($viewer):
     $workspaceTitle = 'Verify Product';
     $workspaceActive = 'verify';
     $workspaceUser = $viewer;
-    $workspaceIsBuyer = true;
+    $workspaceIsBuyer = $isBuyerWorkspace;
     $workspaceHasBusinessProfiles = !$isBuyerWorkspace;
     $workspaceHasRetailSeller = !$isBuyerWorkspace;
     require __DIR__ . '/includes/workspace-shell.php';
@@ -280,7 +280,7 @@ h1{font-size:25px;margin:0 0 22px}
     </main>
 
     <div class="footer">© <?= date('Y') ?> TMDealer</div>
-<?php if ($isBuyerWorkspace): ?>
+<?php if ($viewer): ?>
 </div>
 </div>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
