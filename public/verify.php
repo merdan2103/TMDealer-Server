@@ -268,10 +268,11 @@ h1{font-size:25px;margin:0 0 22px}
     </main>
 
     <div class="footer">© <?= date('Y') ?> TMDealer</div>
-</div>
 <?php if ($isBuyerWorkspace): ?>
+</div>
 <?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
 <?php else: ?>
+</div>
 </body>
 <?php endif; ?>
 </html>
