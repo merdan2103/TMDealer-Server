@@ -80,6 +80,11 @@ if ($isLookupForm) {
 if ($error !== null && http_response_code() !== 500) {
     http_response_code(404);
 }
+
+// Start the authenticated session before any HTML is sent so the session cookie and CSRF headers remain valid.
+require_once '/var/www/tmdealer/app/auth.php';
+tm_start_session();
+$viewer = tm_current_user();
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -188,9 +193,6 @@ h1{font-size:25px;margin:0 0 22px}
             </div>
 
             <?php
-            require_once '/var/www/tmdealer/app/auth.php';
-            tm_start_session();
-            $viewer = tm_current_user();
             $buyerPurchase = null;
             $sellerProfile = null;
             if ($viewer && ($viewer['role'] ?? '') === 'user') {
