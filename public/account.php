@@ -143,7 +143,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array((string)($_POST['action'] 
                          WHERE user_id=:uid AND profile_type=:type AND status IN ('pending','approved','suspended')
                          LIMIT 1"
                     );
-                    $duplicate->execute(['uid'=>(int)$user['id'],'type'=>$type]);
+                    $duplicate = $businessPdo->prepare("SELECT id FROM business_profiles WHERE user_id=:uid AND profile_type=:type AND brand_key=:brand AND status IN ('pending','approved','suspended') LIMIT 1");
+                    $duplicate->execute(['uid'=>(int)$user['id'],'type'=>$type,'brand'=>$brandId]);
                     if ($duplicate->fetchColumn()) throw new RuntimeException('Такой профиль уже существует или ожидает рассмотрения.');
                 }
 
@@ -680,6 +681,12 @@ $workspaceLang = $lang;
       <?php
         $bpq=$businessPdo->prepare("SELECT bp.*,m.company_name AS brand_name FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.user_id=:uid ORDER BY bp.is_default DESC,bp.id DESC");
         $bpq->execute(['uid'=>(int)$user['id']]); $myBusinessProfiles=$bpq->fetchAll(PDO::FETCH_ASSOC);
+        $existingDealerProfile = null;
+        foreach ($myBusinessProfiles as $businessProfile) {
+            if ($businessProfile['profile_type'] === 'dealer' && $businessProfile['status'] === 'approved') {
+                $existingDealerProfile = $businessProfile;
+            }
+        }
         $brands=$businessPdo->query("SELECT id,company_name FROM manufacturers WHERE status='approved' ORDER BY company_name")->fetchAll(PDO::FETCH_ASSOC);
         $activeBusinessId=(int)($_SESSION['active_business_profile_id']??0);
       ?>
@@ -694,23 +701,23 @@ $workspaceLang = $lang;
       <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
       <?php endif; ?>
       <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
-        <form method="post" action="/account" class="application-form">
+        <form method="post" action="/account" class="application-form" data-existing-dealer="<?=$existingDealerProfile ? '1' : '0'?>">
           <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="apply_business_profile">
           <label>Тип профиля</label><select name="profile_type" id="business-profile-type" required><option value="manufacturer">Manufacturer — владелец бренда</option><option value="dealer">Dealer — дилер бренда</option><option value="retail_seller">Retail Seller — розничный продавец</option></select>
-          <label>Компания / магазин</label><input name="company_name" maxlength="200" required>
+          <label>Компания / магазин</label><input name="company_name" data-company-field maxlength="200" value="<?=account_h($existingDealerProfile['company_name'] ?? '')?>" required>
           <div id="dealer-brand-field" hidden>
             <label>Бренд</label><select name="brand_mode" id="dealer-brand-mode"><option value="existing">Выбрать существующий бренд</option><option value="new">Подать заявку на новый бренд</option></select>
             <div id="existing-brand-fields"><label>Существующий бренд</label><select name="manufacturer_id"><option value="">Выберите бренд</option><?php foreach($brands as $brand): ?><option value="<?=(int)$brand['id']?>"><?=account_h($brand['company_name'])?></option><?php endforeach; ?></select></div>
             <div id="new-brand-fields" hidden><label>Название нового бренда</label><input name="new_brand_name" maxlength="200"><label>Регистрационный номер бренда</label><input name="new_brand_registration_number" maxlength="100"><label>Налоговый номер бренда</label><input name="new_brand_tax_number" maxlength="50"><label>Страна бренда</label><input name="new_brand_country" value="Turkmenistan" maxlength="100"><label>Адрес бренда</label><input name="new_brand_address" maxlength="255"><label>Контактное лицо бренда</label><input name="new_brand_contact_person" maxlength="150"><label>Email бренда</label><input type="email" name="new_brand_email"><label>Телефон бренда</label><input name="new_brand_phone" maxlength="30"></div>
           </div>
           <div id="manufacturer-fields"><label>Регистрационный номер</label><input name="registration_number" maxlength="100"><label>Налоговый номер</label><input name="tax_number" maxlength="50"></div>
-          <label>Страна компании</label><input name="country" value="Turkmenistan" maxlength="100"><label>Адрес компании</label><input name="address" maxlength="255"><label>Контактное лицо</label><input name="contact_person" value="<?=account_h($user['full_name'])?>" maxlength="150"><label>Email компании</label><input type="email" name="company_email" value="<?=account_h($user['email'])?>"><label>Телефон компании</label><input name="company_phone" value="<?=account_h($user['phone'])?>" maxlength="30">
+          <label>Страна компании</label><input name="country" data-company-field value="<?=account_h($existingDealerProfile['country'] ?? 'Turkmenistan')?>" maxlength="100"><label>Адрес компании</label><input name="address" data-company-field value="<?=account_h($existingDealerProfile['address'] ?? '')?>" maxlength="255"><label>Контактное лицо</label><input name="contact_person" data-company-field value="<?=account_h($existingDealerProfile['contact_person'] ?? $user['full_name'])?>" maxlength="150"><label>Email компании</label><input type="email" name="company_email" data-company-field value="<?=account_h($existingDealerProfile['email'] ?? $user['email'])?>"><label>Телефон компании</label><input name="company_phone" data-company-field value="<?=account_h($existingDealerProfile['phone'] ?? $user['phone'])?>" maxlength="30">
           <button class="button" type="submit">Отправить заявку</button>
         </form>
       </details>
     </section>
     <script>
-    (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
+    (function(){const type=document.getElementById('business-profile-type'),brand=document.getElementById('dealer-brand-field'),mf=document.getElementById('manufacturer-fields'),mode=document.getElementById('dealer-brand-mode'),existing=document.getElementById('existing-brand-fields'),fresh=document.getElementById('new-brand-fields');if(!type)return;const form=type.closest('form'),hasExistingDealer=form.dataset.existingDealer==='1',companyFields=form.querySelectorAll('[data-company-field]');function sync(){const dealer=type.value==='dealer',isNew=dealer&&mode.value==='new';brand.hidden=!dealer;mf.hidden=type.value!=='manufacturer';const existingSelect=existing.querySelector('[name=manufacturer_id]');existing.hidden=!dealer||isNew;fresh.hidden=!isNew;existingSelect.required=dealer&&!isNew;fresh.querySelector('[name=new_brand_name]').required=isNew;fresh.querySelector('[name=new_brand_registration_number]').required=isNew;mf.querySelector('[name=registration_number]').required=type.value==='manufacturer';companyFields.forEach(field=>{field.readOnly=dealer&&hasExistingDealer;});}type.addEventListener('change',sync);mode.addEventListener('change',sync);sync();})();
     </script>
 
 </div>
