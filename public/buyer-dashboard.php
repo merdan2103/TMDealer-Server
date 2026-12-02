@@ -7,7 +7,17 @@ declare(strict_types=1);
  */
 $lang = $_SESSION['lang'] ?? 'en';
 if (!in_array($lang, ['en','ru','tk'], true)) $lang = 'en';
+if (!isset($user) || !is_array($user) || ($user['role'] ?? '') !== 'user') {
+    http_response_code(403);
+    exit('Buyer account required');
+}
 $pdo = tm_db();
+$buyerProfileCheck = $pdo->prepare("SELECT 1 FROM business_profiles WHERE user_id=:uid AND profile_type='retail_seller' AND status='approved' LIMIT 1");
+$buyerProfileCheck->execute(['uid' => (int)$user['id']]);
+if ($buyerProfileCheck->fetchColumn()) {
+    header('Location: /retail-seller', true, 303);
+    exit;
+}
 $buyerId = (int)$user['id'];
 
 $buyerText = [
