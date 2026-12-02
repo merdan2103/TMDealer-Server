@@ -7,6 +7,12 @@ $viewer = tm_current_user();
 $isBuyerWorkspace = $viewer && (($viewer['role'] ?? '') === 'user');
 $verifyLang = $_SESSION['lang'] ?? 'en';
 if (!in_array($verifyLang, ['en','ru','tk'], true)) $verifyLang = 'en';
+if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], true)) {
+    $_SESSION['lang'] = (string)$_GET['lang'];
+    $target = '/verify' . (isset($_GET['code']) ? '?code=' . rawurlencode((string)$_GET['code']) : '');
+    header('Location: ' . $target, true, 303);
+    exit;
+}
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
@@ -95,7 +101,11 @@ if ($error !== null && http_response_code() !== 500) {
 <title>Проверка товара — TMDealer</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:30px 16px;background:#f3f7fb;color:#18334f;font-family:Arial,Helvetica,sans-serif}
+body:not(.workspace-body){margin:0;padding:30px 16px;background:#f3f7fb;color:#18334f;font-family:Arial,Helvetica,sans-serif}
+.workspace-body .verify-workspace-content{padding:28px 34px;max-width:1100px;margin:0 auto}
+.workspace-body .verify-workspace-content .header{display:none}
+.workspace-body .verify-workspace-content .container{max-width:760px;margin:0 auto}
+.workspace-body .verify-workspace-content .card{padding:30px}
 .container{max-width:680px;margin:45px auto}
 .header{text-align:center;margin-bottom:28px}
 .logo{font-size:30px;font-weight:800;color:#123d68}
