@@ -5,6 +5,8 @@ declare(strict_types=1);
  * Buyer workspace. Included by dashboard.php after authentication.
  * All records are scoped to the currently authenticated buyer.
  */
+$lang = $_SESSION['lang'] ?? 'en';
+if (!in_array($lang, ['en','ru','tk'], true)) $lang = 'en';
 $pdo = tm_db();
 $buyerId = (int)$user['id'];
 
@@ -121,12 +123,6 @@ function buyer_h(mixed $value): string {
 <title><?=buyer_h($buyerText['title'])?> — TMDealer</title>
 <link rel="stylesheet" href="/assets/role-workspace.css">
 <style>
-.buyer-hero{position:relative;overflow:hidden;padding:32px 36px;margin:0 0 24px;border-radius:18px;background:linear-gradient(115deg,#103c67 0%,#1767a6 62%,#1d91a4 100%);color:#fff;box-shadow:0 14px 34px #174b7020}
-.buyer-hero:after{content:"";position:absolute;width:270px;height:270px;border:42px solid #ffffff12;border-radius:50%;right:-65px;top:-105px}
-.buyer-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.6px;color:#c5e7f8}
-.buyer-hero h1{position:relative;z-index:1;margin:13px 0 8px;color:#fff;font-size:clamp(25px,3vw,34px);line-height:1.2}
-.buyer-hero p{position:relative;z-index:1;margin:0;color:#e0eff8;max-width:680px}
-.buyer-role{display:inline-flex;margin-top:18px;padding:6px 12px;border:1px solid #ffffff55;border-radius:30px;background:#ffffff18;color:#fff;font-size:12px;font-weight:700}
 .buyer-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:26px}
 .buyer-stat,.buyer-panel,.buyer-action{background:#fff;border:1px solid #e5eaf2;border-radius:14px;box-shadow:0 5px 18px #183b5b08}
 .buyer-stat{padding:20px 22px}
@@ -157,11 +153,13 @@ function buyer_h(mixed $value): string {
 </style>
 </head>
 <?php require __DIR__ . '/includes/workspace-shell.php'; ?>
-<section class="buyer-hero">
-  <div class="buyer-eyebrow"><?=buyer_h($buyerText['eyebrow'])?></div>
-  <h1><?=buyer_h($buyerText['welcome'])?>, <?=buyer_h($user['full_name'])?>!</h1>
-  <p><?=buyer_h($buyerText['subtitle'])?></p>
-  <span class="buyer-role"><?=buyer_h($buyerText['role'])?></span>
+<section class="workspace-hero">
+  <div>
+    <div class="workspace-hero-eyebrow"><?=buyer_h($buyerText['eyebrow'])?></div>
+    <h1><?=buyer_h($buyerText['welcome'])?>, <?=buyer_h($user['full_name'])?>!</h1>
+    <p><?=buyer_h($buyerText['subtitle'])?></p>
+    <div class="workspace-hero-badges"><span class="workspace-role-badge"><?=buyer_h($buyerText['role'])?></span></div>
+  </div>
 </section>
 
 <section class="buyer-stats" aria-label="Buyer activity statistics">
