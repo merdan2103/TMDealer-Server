@@ -10,7 +10,19 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-$code = strtoupper(trim((string)($_GET['code'] ?? '')));
+$rawCode = trim((string)($_GET['code'] ?? ''));
+if ($rawCode !== '' && filter_var($rawCode, FILTER_VALIDATE_URL) !== false) {
+    $parts = parse_url($rawCode);
+    $query = [];
+    parse_str((string)($parts['query'] ?? ''), $query);
+    if (!empty($query['code'])) {
+        $rawCode = (string)$query['code'];
+    } else {
+        $segments = array_values(array_filter(explode('/', trim((string)($parts['path'] ?? ''), '/')), 'strlen'));
+        $rawCode = $segments ? (string)end($segments) : '';
+    }
+}
+$code = strtoupper(trim($rawCode));
 $isLookupForm = ($code === '');
 $product = null;
 $productImages = [];
