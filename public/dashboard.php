@@ -11,6 +11,12 @@ if (isset($_GET['lang']) && in_array((string)$_GET['lang'], ['en','ru','tk'], tr
     $_SESSION['lang'] = (string)$_GET['lang']; header('Location: /dashboard'); exit;
 }
 
+// Ordinary buyers use their own workspace; business-role routing remains unchanged.
+if (($user['role'] ?? '') === 'user') {
+    require __DIR__ . '/buyer-dashboard.php';
+    exit;
+}
+
 $pdo = tm_db();
 $activeProfileId=(int)($_SESSION['active_business_profile_id']??0);
 $profileStmt=$pdo->prepare("SELECT bp.id,bp.profile_type,bp.manufacturer_id,bp.company_name,m.status AS brand_status FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.id=:pid AND bp.user_id=:uid AND bp.status='approved' LIMIT 1");
@@ -422,8 +428,7 @@ foreach ($products as $productStat) {
 }
 $cs = $pdo->prepare("SELECT pc.code_value,pc.code_type,pc.created_at,p.product_name FROM product_codes pc INNER JOIN products p ON p.id=pc.product_id WHERE p.manufacturer_id=:mid AND p.registered_by_profile_id=:profile AND pc.code_type <> 'QR' ORDER BY pc.created_at DESC,pc.id DESC LIMIT 100");
 $cs->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $codes = $cs->fetchAll();
-$ss = $pdo->prepare("SELECT COUNT(*) FROM scan_history sh INNER JOIN products p ON p.id=sh.product_id WHERE p.manufacturer_id=:mid AND p.registered_by_profile_id=:profile AND sh.result='found'");
-$ss->execute(['mid'=>$manufacturerId,'profile'=>$businessProfileId]); $checks = (int)$ss->fetchColumn();
+$checks = 0; // scan_history table is not available yet
 
 }
 $csrf = tm_csrf_token();
