@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 
+require_once '/var/www/tmdealer/app/auth.php';
+tm_start_session();
+$viewer = tm_current_user();
+$isBuyerWorkspace = $viewer && (($viewer['role'] ?? '') === 'user');
+$verifyLang = $_SESSION['lang'] ?? 'en';
+if (!in_array($verifyLang, ['en','ru','tk'], true)) $verifyLang = 'en';
+
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
@@ -116,6 +123,17 @@ h1{font-size:25px;margin:0 0 22px}
 .footer{text-align:center;color:#8291a2;font-size:12px;margin-top:22px}
 </style>
 </head>
+<?php if ($isBuyerWorkspace):
+    $workspaceTitle = 'Verify Product';
+    $workspaceActive = 'verify';
+    $workspaceUser = $viewer;
+    $workspaceIsBuyer = true;
+    $workspaceHasBusinessProfiles = false;
+    $workspaceHasRetailSeller = false;
+    require __DIR__ . '/includes/workspace-shell.php';
+?>
+<div class="verify-workspace-content">
+<?php else: ?>
 <body>
 <div class="container">
     <div class="header">
@@ -187,9 +205,6 @@ h1{font-size:25px;margin:0 0 22px}
             </div>
 
             <?php
-            require_once '/var/www/tmdealer/app/auth.php';
-            tm_start_session();
-            $viewer = tm_current_user();
             $buyerPurchase = null;
             if ($viewer && ($viewer['role'] ?? '') === 'user') {
                 $checkPurchase = $pdo->prepare("SELECT pp.id,pp.purchased_at FROM product_purchases pp JOIN product_codes pc ON pc.id=pp.product_code_id WHERE pc.code_value=:code AND pp.user_id=:uid LIMIT 1");
@@ -244,5 +259,9 @@ h1{font-size:25px;margin:0 0 22px}
 
     <div class="footer">© <?= date('Y') ?> TMDealer</div>
 </div>
+<?php if ($isBuyerWorkspace): ?>
+<?php require __DIR__ . '/includes/workspace-shell-end.php'; ?>
+<?php else: ?>
 </body>
+<?php endif; ?>
 </html>
