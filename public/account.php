@@ -602,7 +602,8 @@ $workspaceLang = $lang;
 $workspaceTitle = 'Account Settings';
 $workspaceActive = 'account';
 $workspaceUser = $user;
-$workspaceIsBuyer = (($user['role'] ?? '') === 'user') && !$workspaceHasRetailSeller;
+$workspaceHasRetailSeller = (($user['role'] ?? '') === 'retail_seller');
+$workspaceIsBuyer = (($user['role'] ?? '') === 'user');
 $workspaceHasBusinessProfiles = !$workspaceIsBuyer;
 require __DIR__ . '/includes/workspace-shell.php';
 ?>
