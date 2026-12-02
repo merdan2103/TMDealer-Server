@@ -679,11 +679,15 @@ $workspaceLang = $lang;
       <?php if ($businessNotice !== ''): ?><div class="notice success"><?=account_h($businessNotice)?></div><?php endif; ?>
       <?php if ($businessError !== ''): ?><div class="notice error"><?=account_h($businessError)?></div><?php endif; ?>
       <?php
-        $bpq=$businessPdo->prepare("SELECT bp.*,m.company_name AS brand_name FROM business_profiles bp LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.user_id=:uid ORDER BY bp.is_default DESC,bp.id DESC");
+        $bpq=$businessPdo->prepare("SELECT bp.*,CASE WHEN bp.profile_type='dealer' THEN COALESCE(cbp.company_name,bp.company_name) ELSE bp.company_name END AS display_company_name,m.company_name AS brand_name FROM business_profiles bp LEFT JOIN (SELECT user_id,MIN(id) AS id FROM business_profiles WHERE profile_type='dealer' AND status='approved' GROUP BY user_id) dc ON dc.user_id=bp.user_id LEFT JOIN business_profiles cbp ON cbp.id=dc.id LEFT JOIN manufacturers m ON m.id=bp.manufacturer_id WHERE bp.user_id=:uid ORDER BY bp.is_default DESC,bp.id DESC");
         $bpq->execute(['uid'=>(int)$user['id']]); $myBusinessProfiles=$bpq->fetchAll(PDO::FETCH_ASSOC);
         $existingDealerProfile = null;
         foreach ($myBusinessProfiles as $businessProfile) {
-            if ($businessProfile['profile_type'] === 'dealer' && $businessProfile['status'] === 'approved') {
+            if (
+                $businessProfile['profile_type'] === 'dealer' &&
+                $businessProfile['status'] === 'approved' &&
+                ($existingDealerProfile === null || (int)$businessProfile['id'] < (int)$existingDealerProfile['id'])
+            ) {
                 $existingDealerProfile = $businessProfile;
             }
         }
@@ -695,10 +699,10 @@ $workspaceLang = $lang;
         <input type="hidden" name="csrf_token" value="<?=account_h(tm_csrf_token())?>"><input type="hidden" name="action" value="select_business_profile">
         <label>Активный профиль</label><select name="profile_id" required>
         <?php foreach($myBusinessProfiles as $bp): if($bp['status']!=='approved') continue; ?>
-          <option value="<?=(int)$bp['id']?>" <?=($activeBusinessId===(int)$bp['id']?'selected':'')?>><?=account_h(strtoupper(str_replace('_',' ',$bp['profile_type'])).' — '.$bp['company_name'].($bp['brand_name']?' / '.$bp['brand_name']:''))?></option>
+          <option value="<?=(int)$bp['id']?>" <?=($activeBusinessId===(int)$bp['id']?'selected':'')?>><?=account_h(strtoupper(str_replace('_',' ',$bp['profile_type'])).' — '.$bp['display_company_name'].($bp['brand_name']?' / '.$bp['brand_name']:''))?></option>
         <?php endforeach; ?></select><button class="button" type="submit">Переключить профиль</button>
       </form>
-      <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
+      <div class="application-details"><?php foreach($myBusinessProfiles as $bp): ?><div class="item"><strong><?=account_h(ucfirst(str_replace('_',' ',$bp['profile_type'])))?> — <?=account_h($bp['display_company_name'])?></strong><span class="value">Статус: <?=account_h($bp['status'])?><?=!empty($bp['brand_name'])?' · Бренд: '.account_h($bp['brand_name']):''?><?=!empty($bp['rejection_reason'])?' · Причина: '.account_h($bp['rejection_reason']):''?></span></div><?php endforeach; ?></div>
       <?php endif; ?>
       <details class="application-toggle"><summary class="button">Подать заявку на новый профиль</summary>
         <form method="post" action="/account" class="application-form" data-existing-dealer="<?=$existingDealerProfile ? '1' : '0'?>">
